@@ -1,0 +1,109 @@
+{
+ "format": "misspecification_preprocessing_v1",
+ "whitening_rows": 10000,
+ "identity": {
+  "diagonal": {
+   "max_abs_difference_validation": 2.1760371282653068e-14,
+   "max_abs_difference_market": 1.9317880628477724e-14,
+   "max_abs_input_validation": 4.721453265358544
+  },
+  "zca": {
+   "orthogonality_error": 7.196963942882942e-10,
+   "max_abs_difference_after_rotation_validation": 6.3055116683585766e-12,
+   "max_abs_difference_after_rotation_market": 3.2525093729418586e-12,
+   "max_abs_difference_without_rotation_validation": 3.916091539172026,
+   "floored_eigenvalues_rescaled": 0,
+   "floored_eigenvalues_raw": 0,
+   "eigenvalue_range_rescaled": [
+    1.545368654095103,
+    1980695.1081429706
+   ],
+   "eigenvalue_range_raw": [
+    0.007874295495796652,
+    294541.0843863291
+   ]
+  }
+ },
+ "mahalanobis_squared": {
+  "narrow": {
+   "validation_quantiles": {
+    "q50": 56.09920767503795,
+    "q99": 203.47723026326094,
+    "q999": 344.9352419852454,
+    "max": 407.0117662247072
+   },
+   "chi2_63_q999": 103.4,
+   "cases": {
+    "synthetic-broad": 43.2740134693628,
+    "synthetic-market-like": 35.478546289916885,
+    "market": 196.4268016822312
+   },
+   "input_norms": {
+    "zca": {
+     "validation_q999": 18.566868344894605,
+     "cases": {
+      "synthetic-broad": 6.578298675901147,
+      "synthetic-market-like": 5.9563870164653405,
+      "market": 14.015234628154865
+     }
+    },
+    "diag": {
+     "validation_q999": 15.685880113843163,
+     "cases": {
+      "synthetic-broad": 9.289745707348164,
+      "synthetic-market-like": 9.466249294957805,
+      "market": 9.243193858848832
+     }
+    },
+    "none": {
+     "validation_q999": 6777.665940263625,
+     "cases": {
+      "synthetic-broad": 4282.138339648065,
+      "synthetic-market-like": 1530.2228954738794,
+      "market": 1557.3690789448272
+     }
+    }
+   }
+  },
+  "wide": {
+   "validation_quantiles": {
+    "q50": 26.53181225428483,
+    "q99": 408.8795891811277,
+    "q999": 499.3864694290627,
+    "max": 563.4225884305044
+   },
+   "chi2_63_q999": 103.4,
+   "cases": {
+    "synthetic-broad": 15.14022743052353,
+    "synthetic-market-like": 8.91049885119922,
+    "market": 16.87494429507449
+   },
+   "input_norms": {
+    "zca": {
+     "validation_q999": 22.346890662678568,
+     "cases": {
+      "synthetic-broad": 3.891044516646337,
+      "synthetic-market-like": 2.985045870870198,
+      "market": 4.107912401095535
+     }
+    },
+    "diag": {
+     "validation_q999": 15.636849133695716,
+     "cases": {
+      "synthetic-broad": 9.23157175498928,
+      "synthetic-market-like": 9.43744996109899,
+      "market": 9.21900085905711
+     }
+    },
+    "none": {
+     "validation_q999": 6768.0456762937165,
+     "cases": {
+      "synthetic-broad": 4282.138339648065,
+      "synthetic-market-like": 1530.2228954738794,
+      "market": 1557.3690789448272
+     }
+    }
+   }
+  }
+ }
+}
