@@ -15,23 +15,23 @@ The units were chosen by maximum likelihood on the SPX quotes ([`units.json`](un
 ## Summary
 
 1. **A smooth volatility discrepancy with one shape for all maturities explains the SPX misfit.** The maximum-likelihood fit gives $a = 263$ basis points, $\ell = 0.26$ and $\omega = 0.96$. The noise multiplier falls from 13.4 to 0.59, the size of quote noise. The fitted discrepancy is the same curve in $z$ at every maturity: about +500 basis points in the deep put wing, crossing zero near $z = -0.2$ and negative above the money.
-2. **The exact posterior changes the Heston answer.** Under the discrepancy model PyMC gives $\nu = 0.85$ (90%: 0.57 to 1.17) instead of 1.83 under i.i.d. noise, and the Heston standard deviations are 1.3 to 4.6 times larger. On the synthetic control, which has no discrepancy, $a$ stays at the bottom of its prior (14 basis points). The Heston means move by less than one standard deviation there, but the standard deviations grow by 1.0 to 5.5 times, because the prior does not allow less than 10 basis points of discrepancy.
-3. **The SPX quotes are now close to the simulator's support.** In posterior predictive checks of residual smoothness and of where the residual lives, the i.i.d. model gives p = 0.00 for both. The discrepancy model gives p = 0.03 and 0.07. The SPX input sits at the 11th percentile of the training distribution's Mahalanobis distance.
-4. **The network now gets the noise level right, but not the discrepancy.** At 300 epochs its $c$ is 0.52 (PyMC 0.97). Its means of $v_0$, $\kappa$ and $\rho$ are within about one PyMC standard deviation, $\theta$ is 2.0 away and $\nu$ 3.0. It underestimates $a$ (97 against 254 basis points) and $\omega$ (0.78 against 0.97), and overestimates $\nu$ (1.39 against 0.85).
-5. **The $a$ and $\omega$ gaps are network error; the $\nu$ gap is specific to SPX.** On 100 data sets simulated from the model at PyMC posterior draws for SPX, the network has the same bias in $\log a$ and $\omega$ (median errors of $-2.2$ and $-5.5$ PyMC standard deviations), but recovers $\nu$ (0.15). On SPX the $\nu$ gap is 3.1.
+2. **The exact posterior changes the Heston answer.** Under the discrepancy model PyMC gives $\nu = 0.85$ (90%: 0.57 to 1.16) instead of 1.83 under i.i.d. noise, and the Heston standard deviations are 1.3 to 4.7 times larger. On the synthetic control, which has no discrepancy, $a$ stays at the bottom of its prior (14 basis points). The Heston means move by less than one standard deviation there, but the standard deviations grow by 1.0 to 5.5 times, because the prior does not allow less than 10 basis points of discrepancy.
+3. **The SPX quotes are now close to the simulator's support.** In posterior predictive checks of residual smoothness and of where the residual lives, the i.i.d. model gives p = 0.00 for both. The discrepancy model gives p = 0.025 and 0.08. The SPX input sits at the 11th percentile of the training distribution's Mahalanobis distance.
+4. **The network now gets the noise level right, but not the discrepancy.** At 300 epochs its $c$ is 0.52 (PyMC 1.0). Its means of $v_0$, $\kappa$ and $\rho$ are within about one PyMC standard deviation, $\theta$ is 2.0 away and $\nu$ 3.0. It underestimates $a$ (97 against 253 basis points) and $\omega$ (0.78 against 0.97), and overestimates $\nu$ (1.39 against 0.85).
+5. **The $a$ and $\omega$ gaps are network error; the $\nu$ gap is specific to SPX.** On 100 data sets simulated from the model at PyMC posterior draws for SPX, the network has the same bias in $\log a$ and $\omega$ (median errors of $-2.2$ and $-4.7$ PyMC standard deviations), but recovers $\nu$ (0.2). On SPX the $\nu$ gap is 3.1.
 
 ## What was run
 
 | Step | Size | Time |
 | --- | --- | --- |
 | Design constants and maximum-likelihood fits (`design.json`) | i.i.d. and discrepancy models, three panel cases | 4 min |
-| PyMC reference, SPX quotes (`references/market/`) | 4 chains, 4,000 tuning and 10,000 retained draws each, 9 parameters | 1,597 s |
+| PyMC reference, SPX quotes, first run (`references/market/`) | 4 chains, 4,000 tuning and 10,000 retained draws each, 9 parameters | 1,597 s |
 | PyMC reference, synthetic market-like quotes (`references/synthetic-market-like/`) | as above | 1,399 s |
-| Longer PyMC reference, SPX quotes (`references/market-long/`) | 4 chains, 6,000 tuning and 20,000 retained draws each | running |
+| PyMC reference, SPX quotes, longer run (`references/market-long/`) | 4 chains, 6,000 tuning and 20,000 retained draws each | 2,170 s |
 | D1 and D1-e300 (`runs/<run>/`) | 100 and 300 epochs; fresh noise and discrepancy draws in every batch; ZCA | 297 s and 889 s |
 | Holdout evaluation, panel cases and local test | 300 holdouts; 4,096 draws per case; 100 local data sets | about 4 min each |
 
-Neither SPX-related reference passes the repository's gates yet. The SPX run has $\hat R$ up to 1.029 and bulk ESS down to 254 ([diagnostics](references/market/diagnostics.json)). The control run has $\hat R$ up to 1.014 and bulk ESS of at least 653 ([diagnostics](references/synthetic-market-like/diagnostics.json)). The comparisons below use them descriptively; the gaps they show are much larger than this uncertainty. The longer SPX run replaces the first one in the evaluation as soon as it exists.
+None of the three references passes the repository's gates ($\hat R \le 1.01$, ESS $\ge 400$). DEMetropolisZ mixes slowly in nine dimensions: in the longer SPX run the four chain means differ by up to half a posterior standard deviation, so $\hat R$ stays between 1.014 and 1.033 and bulk ESS between 370 and 885 ([diagnostics](references/market-long/diagnostics.json)). The chains are unimodal and overlap. The two SPX runs agree within 0.07 posterior standard deviations in every mean and within 5% in every standard deviation. The control run has $\hat R$ up to 1.014 and bulk ESS of at least 653 ([diagnostics](references/synthetic-market-like/diagnostics.json)). The comparisons below use the longer SPX run and the control run descriptively; the gaps they show are much larger than this uncertainty.
 
 ## Results
 
@@ -57,7 +57,7 @@ The left panel checks residual smoothness: the mean lag-1 correlation of residua
 
 ### 4. Gaps to PyMC
 
-Gaps of the network to PyMC on SPX and on the control, per parameter, with the ablation's i.i.d. arm A5 for comparison. The network's intervals for $\ell$ and $\omega$ are 4 to 9 times wider than PyMC's on SPX.
+Gaps of the network to PyMC on SPX and on the control, per parameter, with the ablation's i.i.d. arm A5 for comparison. The network's intervals for $\ell$ and $\omega$ are 4 to 10 times wider than PyMC's on SPX.
 
 ![Gaps](discrepancy-figures/gaps.png)
 
@@ -77,6 +77,7 @@ Coverage on 300 holdouts drawn from the discrepancy prior. The maximum coverage 
 
 - The networks saw 6.4 and 19 million training examples. More training moved them towards PyMC on SPX ($a$ from 60 to 97 basis points, $\omega$ from 0.60 to 0.78) without closing the gap.
 - The prior lower bound $a \ge 10$ basis points is not small against quote noise of about 6 basis points. The model therefore cannot nest the i.i.d. model, which widens the control's Heston posterior.
+- The references do not pass the convergence gates; more chains or a gradient-based sampler with a differentiable pricer would be needed.
 - The vega profile uses the SPX implied volatilities. It is a fixed design constant, like the half-spreads, but it is derived from the observed quotes.
 - There is one market observation.
 

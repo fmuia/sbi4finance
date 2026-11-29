@@ -1,6 +1,6 @@
 # Misspecification study: the Heston SPX notebook
 
-**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)); a longer PyMC reference for SPX is running. The full-scale repeat is scripted in [`scripts/misspecification_full_scale.sh`](../scripts/misspecification_full_scale.sh) and waits for a machine with more cores.
+**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)). Its nine-parameter PyMC references are stable across runs but do not pass the convergence gates. The full-scale repeat is scripted in [`scripts/misspecification_full_scale.sh`](../scripts/misspecification_full_scale.sh) and waits for a machine with more cores.
 
 ## The problem
 
@@ -70,12 +70,12 @@ First-round results:
 
 1. Maximum likelihood on SPX gives $a = 263$ basis points of volatility, $\ell = 0.26$, $\omega = 0.96$ and $c = 0.59$. The misfit is one smile-shaped curve in $z$, shared by all maturities, and the remaining noise has quote size. A shape shared in $z$ means a residual skew that scales like $T^{-1/2}$, a term structure that Heston lacks and rough-volatility models produce.
 2. The exact posterior under the discrepancy model moves $\nu$ from 1.83 to 0.85 and widens the Heston standard deviations 1.3 to 4.6 times. On the synthetic control, $a$ stays at its lower bound, but the Heston standard deviations still grow, because the prior's lower bound of 10 basis points is close to the quote noise.
-3. Posterior predictive p-values for residual structure rise from 0.00 to 0.03 and 0.07. The SPX quotes are close to the support, not fully inside it.
+3. Posterior predictive p-values for residual structure rise from 0.00 to 0.025 and 0.08. The SPX quotes are close to the support, not fully inside it.
 4. The network gets $c$ right but underestimates $a$ and $\omega$ and overestimates $\nu$. A local test on data simulated near the SPX posterior shows the same bias in $a$ and $\omega$, but not in $\nu$. The $a$ and $\omega$ gaps are network error in that region; the $\nu$ gap is specific to SPX.
 
 ## Next steps
 
-1. **Converged reference.** Replace the first SPX reference with the longer run once it passes the gates.
+1. **Converged reference.** DEMetropolisZ with 4 × 20,000 draws still gives $\hat R$ up to 1.03 in nine dimensions. Run more chains on a larger machine, or use a gradient-based sampler with a differentiable pricer.
 2. **Nest the i.i.d. model.** Lower the prior bound of $a$ to about 1 basis point, so data without discrepancy keep the i.i.d. precision.
 3. **Network accuracy near the observed posterior.** Train at full scale, then add a truncated second round restricted to the region where the first-round posterior for SPX has mass. Judge it by the local test.
 4. **Discrepancy family.** Add a shared low-order polynomial in $z$ (skew and curvature) to the Gaussian process, and check whether the $\nu$ gap and the predictive p-values improve.
