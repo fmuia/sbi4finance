@@ -1,0 +1,117 @@
+{
+ "format": "misspecification_reference_v1",
+ "case": "synthetic-market-like",
+ "prior": {
+  "family": "log-uniform",
+  "c_bounds": [
+   0.5,
+   30.0
+  ],
+  "target": "log_c"
+ },
+ "names": [
+  "initial_variance",
+  "kappa",
+  "theta",
+  "vol_of_vol",
+  "rho",
+  "log_c"
+ ],
+ "bounds_sampled": [
+  [
+   0.01,
+   0.16
+  ],
+  [
+   0.1,
+   10.0
+  ],
+  [
+   0.01,
+   0.16
+  ],
+  [
+   0.1,
+   3.0
+  ],
+  [
+   -0.95,
+   -0.1
+  ],
+  [
+   -0.6931471805599453,
+   3.4011973816621555
+  ]
+ ],
+ "seed": 291129,
+ "tune": 3000,
+ "draws": 8000,
+ "chains": 4,
+ "cores": 1,
+ "sampler": "PyMC DEMetropolisZ via sbi4finance.calibration.reference (data-only Powell initialization, fit_budget 2000); c sampled as log c with a uniform prior",
+ "observations_sha256": "070cd0e93495edd09c9147cf7105571e1c300910113615e55630a5f5e287e6ea",
+ "status": "complete",
+ "code_revision": "17c4bc9db9055d780fb09a962987ac6cb7332be3",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ },
+ "seconds": 1273.57697057724,
+ "likelihood_evaluations": 90048,
+ "chains_sha256": "55009f4503bf6f1f4c8f7aa720776e8f841f2e06a94a94fbf57a6cd6b14e6953",
+ "chains_path": "/home/claude/payloads/misspec-2026-11-29/references/synthetic-market-like-wide/chains.npz",
+ "display_thinning": 16,
+ "mcmc_diagnostics_passed": false,
+ "summary": {
+  "mean": [
+   0.02711882997804197,
+   4.411203746420931,
+   0.05631710566211873,
+   1.8175007939594707,
+   -0.6657956867731297,
+   0.9026890718003421
+  ],
+  "sd": [
+   4.2813066742310116e-05,
+   0.04152059589960068,
+   0.00018148542934334503,
+   0.007957604960966985,
+   0.0008024305158297365,
+   0.10403363120640581
+  ],
+  "q05_50_95": [
+   [
+    0.027050563500546736,
+    4.34390852031345,
+    0.05602094757580055,
+    1.8044655846145734,
+    -0.6671491993668017,
+    0.7707178959757728
+   ],
+   [
+    0.02711843436697483,
+    4.410141558466365,
+    0.056318509202190614,
+    1.8174709965552354,
+    -0.6657744855114699,
+    0.8884419367912139
+   ],
+   [
+    0.027189162629743295,
+    4.481384256451078,
+    0.056613548108084125,
+    1.8305133921615098,
+    -0.6645296185158901,
+    1.0673338628790674
+   ]
+  ]
+ }
+}

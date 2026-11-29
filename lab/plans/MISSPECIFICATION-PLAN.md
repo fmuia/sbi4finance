@@ -1,6 +1,6 @@
 # Misspecification study: the Heston SPX notebook
 
-**Status, 29 November 2026.** The reduced-scale ablation has run on two CPUs. The synthetic control under the wide prior, arm A8 and the 300-epoch repeats are still running. The run record, with all figures, is [`evidence/pilot-results/2026-11-29/misspecification-ablation/`](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md).
+**Status, 29 November 2026.** The reduced-scale ablation is complete: eight arms at 100 epochs, three repeats at 300 epochs and two new PyMC references, all on two CPUs. The next step is a structured discrepancy term (below). The run record, with all figures, is [`evidence/pilot-results/2026-11-29/misspecification-ablation/`](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md).
 
 ## The problem
 
@@ -57,10 +57,10 @@ $S report --payload $P --evidence $E
 
 1. **Hypothesis 1 holds.** The rescaling cancels exactly after diagonal standardization ($2\times10^{-14}$) and up to an orthogonal rotation after ZCA. A1 and A2 reach the same validation loss to $10^{-5}$.
 2. **Hypothesis 3 holds.** The best Heston surface misses the SPX quotes by 13.4 half-spreads RMS; simulated noise with $c \le 2$ stays below about 2.3. PyMC pins $c$ at 2.0. With $c$ up to 30, PyMC finds $c = 14.0$ (90%: 12.1 to 16.4), the same Heston means, and standard deviations 7 times larger. The notebook's reference is therefore itself overconfident on the SPX quotes.
-3. **No preprocessing or noise policy removes the SPX gap under $c \le 2$.** The largest gap over the Heston parameters is 31 to 39 PyMC standard deviations for A1 to A4 and A7, against 3.6 to 9.3 on simulated observations.
-4. **Hypothesis 4 holds only in part.** With $c$ up to 30, the Heston marginals of the networks agree with PyMC within 1.5 standard deviations. The networks' $c$ is 3.1 to 3.3 against PyMC's 14.1.
+3. **No preprocessing, noise policy, seed or training length removes the SPX gap under $c \le 2$.** The largest gap over the Heston parameters is 25 to 39 PyMC standard deviations in all eight narrow-prior runs. On simulated observations it is 3.5 to 9.5 at 100 epochs and 1.1 to 2.8 at 300 epochs. Standardization helps training, and ZCA is needed to learn $c$.
+4. **Hypothesis 4 holds only in part.** With $c$ up to 30, the Heston means of the networks agree with PyMC within 1.5 standard deviations, as on the simulated control. The networks' $c$ is 3.1 to 3.4 against PyMC's 14.1, also at 300 epochs. Their Heston intervals on SPX are mostly 0.3 to 0.6 times as wide as PyMC's, while on simulated data they are too wide.
 5. **The misfit is structured.** Its residuals have the same shape at every maturity, with lag-1 correlation 0.56 across strikes; simulated holdouts never exceed 0.27. Only 1.5% to 6.5% of its energy lies in directions where Heston surfaces do not vary, against 28% to 79% for simulated noise. An i.i.d. noise model, at any level, cannot produce it.
-6. **Global input distances do not flag the SPX quotes; a least-squares check does.** The Mahalanobis distance is at the 99th percentile under $c \le 2$ and at the 33rd under $c \le 30$.
+6. **Global input distances do not flag the SPX quotes; a least-squares check does.** The Mahalanobis distance is at the 99th percentile under $c \le 2$ and at the 33rd under $c \le 30$. The ratio of the least-squares noise level to the network's $c$ is 4.4 to 11 on SPX and below 2.5 on every simulated holdout.
 
 ## Next steps after this ablation
 
