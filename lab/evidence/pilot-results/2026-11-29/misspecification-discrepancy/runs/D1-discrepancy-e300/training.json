@@ -1,0 +1,82 @@
+{
+ "format": "misspecification_discrepancy_training_v1",
+ "run": "D1-discrepancy-e300",
+ "names": [
+  "initial_variance",
+  "kappa",
+  "theta",
+  "vol_of_vol",
+  "rho",
+  "log_c",
+  "log_a",
+  "log_ell",
+  "omega"
+ ],
+ "bounds": [
+  [
+   0.01,
+   0.16
+  ],
+  [
+   0.1,
+   10.0
+  ],
+  [
+   0.01,
+   0.16
+  ],
+  [
+   0.1,
+   3.0
+  ],
+  [
+   -0.95,
+   -0.1
+  ],
+  [
+   -1.3862943611198906,
+   3.4011973816621555
+  ],
+  [
+   2.302585092994046,
+   6.907755278982137
+  ],
+  [
+   -2.3025850929940455,
+   0.6931471805599453
+  ],
+  [
+   0.0,
+   1.0
+  ]
+ ],
+ "train_rows": 64000,
+ "validation_rows": 4096,
+ "whitening_rows": 10000,
+ "epochs": 300,
+ "batch_size": 256,
+ "noise": "fresh c, eps and discrepancy draws in every batch",
+ "preprocessing": "rescale by b, then ZCA",
+ "network": "FlowMatching, MLP 3x128, dropout 0.1",
+ "keras_seed": 291230,
+ "selected_epoch": 297,
+ "selected_val_loss": 0.59256511926651,
+ "final_val_loss": 0.6173333525657654,
+ "seconds": 888.8357381820679,
+ "bank_sha256": "ad25d78db95d89c96ac986b6c39ed60ce449f84fc6a08f3872259e3b17c02c87",
+ "best_sha256": "b3bc59b12540ca183cb89363d7a0bc7395c6136c1c9ef056e0776ef8ebd88c52",
+ "smoke": false,
+ "code_revision": "852de97e4bcbea998b0f9025626e195edcc242b1",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}

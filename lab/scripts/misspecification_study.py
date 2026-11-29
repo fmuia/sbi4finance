@@ -214,7 +214,8 @@ def cmd_bank(args):
     if (out / "bank.npz").exists():
         raise FileExistsError(f"{out / 'bank.npz'} exists; banks are immutable")
     out.mkdir(parents=True, exist_ok=True)
-    sizes = SMOKE_SPLITS if args.smoke else SPLITS
+    sizes = SMOKE_SPLITS if args.smoke else {"train": args.train_rows, "validation": args.validation_rows,
+                                             "test": args.test_rows}
     bounds = prior_bounds("narrow")[:5]
     total = sum(sizes.values())
     theta = np.random.default_rng(np.random.SeedSequence([SEED, 1])).uniform(bounds[:, 0], bounds[:, 1], (total, 5))
@@ -469,11 +470,11 @@ def cmd_train(args):
 
 # ------------------------------------------------------------------------------------------- evaluate
 
-def reference_draws(case, prior, evidence):
+def reference_draws(case, prior, evidence, references=None):
     if prior == "narrow":
         with np.load(NARROW_DRAWS) as data:
             return data[f"{case}__parameters"].reshape(-1, 6)
-    path = Path(evidence) / "references" / f"{case}-{prior}" / "display-draws.npz"
+    path = Path(references or Path(evidence) / "references") / f"{case}-{prior}" / "display-draws.npz"
     if not path.exists():
         return None
     with np.load(path) as data:
@@ -539,7 +540,7 @@ def cmd_evaluate(args):
                             "outside_prior_fraction": float(((draws < bounds[:, 0]) | (draws > bounds[:, 1])).any(-1).mean())}
         entry["cases"] = {}
         for case, y in panel_observations().items():
-            ref = reference_draws(case, prior, args.evidence)
+            ref = reference_draws(case, prior, args.evidence, args.references)
             neural = sample(y[None], args.case_draws, SEED + 202)[0]
             draws_out[f"{checkpoint}__{case}"] = neural[::max(1, args.case_draws // 2000)]
             if ref is not None:
@@ -1010,6 +1011,9 @@ def main():
         if name == "bank":
             p.add_argument("--workers", type=int, default=2)
             p.add_argument("--smoke", action="store_true")
+            p.add_argument("--train-rows", type=int, default=SPLITS["train"])
+            p.add_argument("--validation-rows", type=int, default=SPLITS["validation"])
+            p.add_argument("--test-rows", type=int, default=SPLITS["test"])
         if name == "reference":
             p.add_argument("--case", choices=CASES, default="market")
             p.add_argument("--prior", choices=list(PRIORS), default="wide")
@@ -1027,6 +1031,7 @@ def main():
             p.add_argument("--test-rows", type=int, default=300)
             p.add_argument("--test-draws", type=int, default=200)
             p.add_argument("--case-draws", type=int, default=4096)
+            p.add_argument("--references", default=None, help="directory of the wide-prior references")
     args = parser.parse_args()
     {"bank": cmd_bank, "preprocessing": cmd_preprocessing, "reference": cmd_reference,
      "train": cmd_train, "evaluate": cmd_evaluate, "report": cmd_report}[args.command](args)

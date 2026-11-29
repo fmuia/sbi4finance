@@ -1,6 +1,6 @@
 # Misspecification study: the Heston SPX notebook
 
-**Status, 29 November 2026.** The reduced-scale ablation is complete: eight arms at 100 epochs, three repeats at 300 epochs and two new PyMC references, all on two CPUs. The next step is a structured discrepancy term (below). The run record, with all figures, is [`evidence/pilot-results/2026-11-29/misspecification-ablation/`](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md).
+**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)); a longer PyMC reference for SPX is running. The full-scale repeat is scripted in [`scripts/misspecification_full_scale.sh`](../scripts/misspecification_full_scale.sh) and waits for a machine with more cores.
 
 ## The problem
 
@@ -62,9 +62,23 @@ $S report --payload $P --evidence $E
 5. **The misfit is structured.** Its residuals have the same shape at every maturity, with lag-1 correlation 0.56 across strikes; simulated holdouts never exceed 0.27. Only 1.5% to 6.5% of its energy lies in directions where Heston surfaces do not vary, against 28% to 79% for simulated noise. An i.i.d. noise model, at any level, cannot produce it.
 6. **Global input distances do not flag the SPX quotes; a least-squares check does.** The Mahalanobis distance is at the 99th percentile under $c \le 2$ and at the 33rd under $c \le 30$. The ratio of the least-squares noise level to the network's $c$ is 4.4 to 11 on SPX and below 2.5 on every simulated holdout.
 
-## Next steps after this ablation
+## Step 3: structured discrepancy
 
-1. **Put structured residuals on the simulator's support.** Add a smooth discrepancy term to the observation model, for example a Gaussian process in log-moneyness within each maturity, with an amplitude and a length scale as nuisance parameters. The likelihood stays Gaussian, so PyMC remains an exact reference. The test is whether the SPX quotes then look like simulated data and whether the network and PyMC agree on all parameters.
-2. **Add the least-squares check to the notebook.** Report $c_{LS}$ and the lag-1 residual correlation next to every amortized posterior on real quotes.
-3. **Build a benchmark with known truth.** Fit Heston to surfaces simulated from rough Bergomi or SVJ, where the structured misfit is known, and measure coverage of the pseudo-true parameters with and without the discrepancy term.
-4. **Confirm at the notebook's scale on the laptop.** Repeat A1, A5 and the discrepancy arm with 300,000 surfaces and 300 epochs.
+The simulator becomes $y = P(\theta) + \delta + \varepsilon$, where $\delta = a\, s \odot g$ is a smooth discrepancy in implied-volatility units. $s$ holds the Black vegas per basis point at the SPX volatilities, and $g$ is a Gaussian process over $z = \log(K/F)/\sqrt{T}$ with length scale $\ell$ and a share $\omega$ that is common to all maturities. The likelihood stays Gaussian, so PyMC remains exact. The network infers $\theta$, $\log c$, $\log a$, $\log \ell$ and $\omega$.
+
+First-round results:
+
+1. Maximum likelihood on SPX gives $a = 263$ basis points of volatility, $\ell = 0.26$, $\omega = 0.96$ and $c = 0.59$. The misfit is one smile-shaped curve in $z$, shared by all maturities, and the remaining noise has quote size. A shape shared in $z$ means a residual skew that scales like $T^{-1/2}$, a term structure that Heston lacks and rough-volatility models produce.
+2. The exact posterior under the discrepancy model moves $\nu$ from 1.83 to 0.85 and widens the Heston standard deviations 1.3 to 4.6 times. On the synthetic control, $a$ stays at its lower bound, but the Heston standard deviations still grow, because the prior's lower bound of 10 basis points is close to the quote noise.
+3. Posterior predictive p-values for residual structure rise from 0.00 to 0.03 and 0.07. The SPX quotes are close to the support, not fully inside it.
+4. The network gets $c$ right but underestimates $a$ and $\omega$ and overestimates $\nu$. A local test on data simulated near the SPX posterior shows the same bias in $a$ and $\omega$, but not in $\nu$. The $a$ and $\omega$ gaps are network error in that region; the $\nu$ gap is specific to SPX.
+
+## Next steps
+
+1. **Converged reference.** Replace the first SPX reference with the longer run once it passes the gates.
+2. **Nest the i.i.d. model.** Lower the prior bound of $a$ to about 1 basis point, so data without discrepancy keep the i.i.d. precision.
+3. **Network accuracy near the observed posterior.** Train at full scale, then add a truncated second round restricted to the region where the first-round posterior for SPX has mass. Judge it by the local test.
+4. **Discrepancy family.** Add a shared low-order polynomial in $z$ (skew and curvature) to the Gaussian process, and check whether the $\nu$ gap and the predictive p-values improve.
+5. **Model expansion.** Fit rough Bergomi to the same quotes and check whether the discrepancy amplitude collapses.
+6. **Notebook check.** Report the least-squares checks of the ablation ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
+7. **Known-truth benchmark.** Fit Heston to surfaces simulated from rough Bergomi or SVJ, where the structured misfit is known, and measure coverage of the pseudo-true parameters with and without the discrepancy term.
