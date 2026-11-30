@@ -1,0 +1,88 @@
+{
+ "format": "misspecification_benchmark_v1",
+ "seed": 291136,
+ "count": 60,
+ "law": {
+  "heston_uniform_ranges": {
+   "initial_variance": [
+    0.015,
+    0.05
+   ],
+   "kappa": [
+    1.0,
+    6.0
+   ],
+   "theta": [
+    0.02,
+    0.08
+   ],
+   "vol_of_vol": [
+    0.8,
+    2.5
+   ],
+   "rho": [
+    -0.85,
+    -0.5
+   ]
+  },
+  "kou_jump_uniform_ranges": {
+   "intensity": [
+    0.05,
+    0.2
+   ],
+   "up_probability": [
+    0.6,
+    0.9
+   ],
+   "up_rate": [
+    15.0,
+    30.0
+   ],
+   "down_rate": [
+    1.0,
+    2.5
+   ]
+  },
+  "c_uniform_range": [
+   0.4,
+   1.0
+  ],
+  "noise": "y = P_SVJ + c b eps, eps ~ N(0, I)",
+  "pricer": "control_variate.european_price, 4096 nodes, cutoff 800.0"
+ },
+ "pricing_check_max_abs_change_in_half_spreads_when_doubling": [
+  4.823487209648648e-07,
+  2.827557447441603e-08,
+  3.1861896824617985e-08,
+  1.7943904140338428e-08,
+  3.6815922177524393e-06
+ ],
+ "pseudo_true": "weighted least squares of Heston to the noiseless surface, weights 1/b, inside the prior box",
+ "seconds": 62.68172287940979,
+ "benchmark_sha256": "a15d8e4411046465a81191b5f60b2dbe978779b6b6aa17494ae23c209a5b8cc5",
+ "summary": {
+  "misfit_rms_q05_50_95": [
+   3.0159090665041743,
+   6.681720092813623,
+   21.738664459489904
+  ],
+  "lag1_q05_50_95": [
+   0.357375319931513,
+   0.501120354354462,
+   0.6254141687479012
+  ]
+ },
+ "code_revision": "aa9b67c3e5a476b04e1e0c6b74ce056f4883de1c",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "arm64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}

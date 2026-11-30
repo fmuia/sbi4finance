@@ -1,0 +1,349 @@
+{
+ "format": "misspecification_benchmark_results_v1",
+ "benchmark": {
+  "format": "misspecification_benchmark_v1",
+  "seed": 291136,
+  "count": 60,
+  "law": {
+   "heston_uniform_ranges": {
+    "initial_variance": [
+     0.015,
+     0.05
+    ],
+    "kappa": [
+     1.0,
+     6.0
+    ],
+    "theta": [
+     0.02,
+     0.08
+    ],
+    "vol_of_vol": [
+     0.8,
+     2.5
+    ],
+    "rho": [
+     -0.85,
+     -0.5
+    ]
+   },
+   "kou_jump_uniform_ranges": {
+    "intensity": [
+     0.3,
+     2.5
+    ],
+    "up_probability": [
+     0.1,
+     0.4
+    ],
+    "up_rate": [
+     20.0,
+     50.0
+    ],
+    "down_rate": [
+     8.0,
+     25.0
+    ]
+   },
+   "c_uniform_range": [
+    0.4,
+    1.0
+   ],
+   "noise": "y = P_SVJ + c b eps, eps ~ N(0, I)",
+   "pricer": "control_variate.european_price, 4096 nodes, cutoff 800.0"
+  },
+  "pricing_check_max_abs_change_in_half_spreads_when_doubling": [
+   0.00028721899397510345,
+   4.599770950797223e-06,
+   3.6253169355404805e-08,
+   8.704785159352499e-07,
+   0.005010517704455726
+  ],
+  "pseudo_true": "weighted least squares of Heston to the noiseless surface, weights 1/b, inside the prior box",
+  "seconds": 57.68833589553833,
+  "benchmark_sha256": "7ef28da8acc419943cf5894dbfed4dd3012cfd6e8baa931ed5bddecd09c19581",
+  "summary": {
+   "misfit_rms_q05_50_95": [
+    1.990265029696457,
+    8.329506728597709,
+    20.767662009929403
+   ],
+   "lag1_q05_50_95": [
+    0.30458413242385074,
+    0.5171622323939156,
+    0.6929718145050775
+   ]
+  },
+  "code_revision": "de8165482b608e748f0e827bc6ea4cc975182f53",
+  "versions": {
+   "python": "3.12.16",
+   "machine": "arm64",
+   "numpy": "2.5.3",
+   "scipy": "1.18.1",
+   "bayesflow": "2.1.0",
+   "keras": "3.15.1",
+   "jax": "0.11.1",
+   "pymc": "6.3.2",
+   "pytensor": "3.3.4",
+   "arviz-stats": "1.3.3"
+  }
+ },
+ "misfit_tercile_edges_half_spreads": [
+  1.5036293216520984,
+  6.874340920109997,
+  11.891149547563,
+  26.65978808890042
+ ],
+ "price_coverage_90_by_misfit_tercile": {
+  "A1-notebook-recipe": [
+   0.28888888888888886,
+   0.19126984126984126,
+   0.45714285714285713
+  ],
+  "A5-iid-c30": [
+   0.3,
+   0.21507936507936506,
+   0.22222222222222224
+  ],
+  "D1-discrepancy": [
+   0.7611111111111111,
+   0.7809523809523811,
+   0.8119047619047619
+  ],
+  "D2-discrepancy": [
+   0.6492063492063492,
+   0.7603174603174604,
+   0.815873015873016
+  ]
+ },
+ "evaluations": {
+  "A1-notebook-recipe": {
+   "format": "misspecification_benchmark_evaluation_v1",
+   "name": "A1-notebook-recipe",
+   "model": "<payload>/bank/models/A1-tutorial-full",
+   "kind": "iid",
+   "variant": null,
+   "prior": "narrow",
+   "draws": 1000,
+   "predictive_draws": 100,
+   "pseudo_true_coverage": {
+    "50": [
+     0.2,
+     0.11666666666666667,
+     0.05,
+     0.15,
+     0.016666666666666666
+    ],
+    "90": [
+     0.6833333333333333,
+     0.31666666666666665,
+     0.3,
+     0.25,
+     0.11666666666666667
+    ]
+   },
+   "pseudo_true_standardized_error_rms": [
+    1.4961772412215641,
+    3.6181879789507665,
+    4.250272633310131,
+    4.421282349022284,
+    6.172650961922442
+   ],
+   "posterior_sd_median": [
+    0.0003879378885117053,
+    0.18689840157124782,
+    0.0006110118083536044,
+    0.025891141687405916,
+    0.005097998787002437
+   ],
+   "price_interval_width_median_half_spreads": 4.57657059681253,
+   "seconds": 138.98719310760498,
+   "code_revision": "80d9bc9624b9a9465d19b82a30b1cbf93750e9a1",
+   "versions": {
+    "python": "3.12.16",
+    "machine": "arm64",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "bayesflow": "2.1.0",
+    "keras": "3.15.1",
+    "jax": "0.11.1",
+    "pymc": "6.3.2",
+    "pytensor": "3.3.4",
+    "arviz-stats": "1.3.3"
+   },
+   "price_coverage_90": 0.31243386243386234,
+   "price_rmse_half_spreads_median": 11.780034355058682
+  },
+  "A5-iid-c30": {
+   "format": "misspecification_benchmark_evaluation_v1",
+   "name": "A5-iid-c30",
+   "model": "<payload>/bank/models/A5-wide-c-full",
+   "kind": "iid",
+   "variant": null,
+   "prior": "wide",
+   "draws": 1000,
+   "predictive_draws": 100,
+   "pseudo_true_coverage": {
+    "50": [
+     0.35,
+     0.31666666666666665,
+     0.25,
+     0.23333333333333334,
+     0.3
+    ],
+    "90": [
+     0.8,
+     0.4,
+     0.48333333333333334,
+     0.5833333333333334,
+     0.85
+    ]
+   },
+   "pseudo_true_standardized_error_rms": [
+    1.2214131584513053,
+    3.853381558909595,
+    2.6377467977866886,
+    2.168012430896706,
+    1.2405693823487423
+   ],
+   "posterior_sd_median": [
+    0.0002976326384467957,
+    0.1345285797398346,
+    0.0004058517338556349,
+    0.024572613678620275,
+    0.0044841266725502635
+   ],
+   "price_interval_width_median_half_spreads": 3.5277691259255297,
+   "seconds": 116.53694009780884,
+   "code_revision": "80d9bc9624b9a9465d19b82a30b1cbf93750e9a1",
+   "versions": {
+    "python": "3.12.16",
+    "machine": "arm64",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "bayesflow": "2.1.0",
+    "keras": "3.15.1",
+    "jax": "0.11.1",
+    "pymc": "6.3.2",
+    "pytensor": "3.3.4",
+    "arviz-stats": "1.3.3"
+   },
+   "price_coverage_90": 0.24576719576719575,
+   "price_rmse_half_spreads_median": 8.9223107284967
+  },
+  "D1-discrepancy": {
+   "format": "misspecification_benchmark_evaluation_v1",
+   "name": "D1-discrepancy",
+   "model": "<payload>/discrepancy/models/D1-discrepancy-full",
+   "kind": "discrepancy",
+   "variant": "D1",
+   "prior": null,
+   "draws": 1000,
+   "predictive_draws": 100,
+   "pseudo_true_coverage": {
+    "50": [
+     0.4666666666666667,
+     0.31666666666666665,
+     0.23333333333333334,
+     0.31666666666666665,
+     0.36666666666666664
+    ],
+    "90": [
+     0.8833333333333333,
+     0.6666666666666666,
+     0.5,
+     0.7,
+     0.8
+    ]
+   },
+   "pseudo_true_standardized_error_rms": [
+    0.9245676989421633,
+    1.632074272385815,
+    1.4032533202374038,
+    1.1857771129788102,
+    1.058088871692067
+   ],
+   "posterior_sd_median": [
+    0.001357497063903871,
+    0.38538198302754934,
+    0.002459016116730584,
+    0.07649371880943742,
+    0.01765003841246332
+   ],
+   "price_interval_width_median_half_spreads": 3.1836622662389273,
+   "seconds": 106.93739914894104,
+   "code_revision": "80d9bc9624b9a9465d19b82a30b1cbf93750e9a1",
+   "versions": {
+    "python": "3.12.16",
+    "machine": "arm64",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "bayesflow": "2.1.0",
+    "keras": "3.15.1",
+    "jax": "0.11.1",
+    "pymc": "6.3.2",
+    "pytensor": "3.3.4",
+    "arviz-stats": "1.3.3"
+   },
+   "price_coverage_90": 0.7846560846560847,
+   "price_rmse_half_spreads_median": 1.5005881782948076
+  },
+  "D2-discrepancy": {
+   "format": "misspecification_benchmark_evaluation_v1",
+   "name": "D2-discrepancy",
+   "model": "<payload>/d2/models/D2-discrepancy-full",
+   "kind": "discrepancy",
+   "variant": "D2",
+   "prior": null,
+   "draws": 1000,
+   "predictive_draws": 100,
+   "pseudo_true_coverage": {
+    "50": [
+     0.5333333333333333,
+     0.4,
+     0.35,
+     0.36666666666666664,
+     0.4166666666666667
+    ],
+    "90": [
+     0.95,
+     0.7166666666666667,
+     0.6,
+     0.75,
+     0.8166666666666667
+    ]
+   },
+   "pseudo_true_standardized_error_rms": [
+    0.854316535342222,
+    1.6050618582139446,
+    1.3121213455525627,
+    1.285846557291669,
+    0.9977443808104918
+   ],
+   "posterior_sd_median": [
+    0.0011115351647558403,
+    0.30572333581238975,
+    0.0015539207796571217,
+    0.059273514526626735,
+    0.013549635951026165
+   ],
+   "price_interval_width_median_half_spreads": 3.8245830481708265,
+   "seconds": 126.53011989593506,
+   "code_revision": "aa9b67c3e5a476b04e1e0c6b74ce056f4883de1c",
+   "versions": {
+    "python": "3.12.16",
+    "machine": "arm64",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "bayesflow": "2.1.0",
+    "keras": "3.15.1",
+    "jax": "0.11.1",
+    "pymc": "6.3.2",
+    "pytensor": "3.3.4",
+    "arviz-stats": "1.3.3"
+   },
+   "price_coverage_90": 0.7417989417989418,
+   "price_rmse_half_spreads_median": 2.046951029812745
+  }
+ }
+}

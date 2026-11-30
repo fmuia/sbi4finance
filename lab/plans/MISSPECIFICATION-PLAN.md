@@ -1,6 +1,6 @@
 # Misspecification study: the Heston SPX notebook
 
-**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)). Its nine-parameter PyMC references are stable across runs but do not pass the convergence gates. The full-scale repeat (300,000 surfaces, 300 epochs) ran on a laptop ([record](../evidence/pilot-results/2026-11-29/misspecification-full-scale/README.md)).
+**Status, 30 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)) and a full-scale repeat on a laptop ([record](../evidence/pilot-results/2026-11-29/misspecification-full-scale/README.md)). On 30 November three further steps ran: a revised discrepancy prior, D2 ([record](../evidence/pilot-results/2026-11-30/misspecification-d2/README.md)); a known-truth benchmark with two jump laws ([record](../evidence/pilot-results/2026-11-30/misspecification-benchmark/README.md)); and model expansion with rough Heston and with jumps ([record](../evidence/pilot-results/2026-11-30/misspecification-expansion/README.md)).
 
 ## The problem
 
@@ -68,7 +68,7 @@ The simulator becomes $y = P(\theta) + \delta + \varepsilon$, where $\delta = a\
 
 First-round results:
 
-1. Maximum likelihood on SPX gives $a = 263$ basis points of volatility, $\ell = 0.26$, $\omega = 0.96$ and $c = 0.59$. The misfit is one smile-shaped curve in $z$, shared by all maturities, and the remaining noise has quote size. A shape shared in $z$ means a residual skew that scales like $T^{-1/2}$, a term structure that Heston lacks and rough-volatility models produce.
+1. Maximum likelihood on SPX gives $a = 263$ basis points of volatility, $\ell = 0.26$, $\omega = 0.96$ and $c = 0.59$. The misfit is one smile-shaped curve in $z$, shared by all maturities, and the remaining noise has quote size. A shape shared in $z$ means a residual skew that scales like $T^{-1/2}$, a term structure that Heston lacks. The model expansion below shows that jumps, not rough volatility, remove it.
 2. The exact posterior under the discrepancy model moves $\nu$ from 1.83 to 0.85 and widens the Heston standard deviations 1.3 to 4.6 times. On the synthetic control, $a$ stays at its lower bound, but the Heston standard deviations still grow, because the prior's lower bound of 10 basis points is close to the quote noise.
 3. Posterior predictive p-values for residual structure rise from 0.00 to 0.025 and 0.08. The SPX quotes are close to the support, not fully inside it.
 4. The network gets $c$ right but underestimates $a$ and $\omega$ and overestimates $\nu$. A local test on data simulated near the SPX posterior shows the same bias in $a$ and $\omega$, but not in $\nu$. The $a$ and $\omega$ gaps are network error in that region; the $\nu$ gap is specific to SPX.
@@ -76,17 +76,45 @@ First-round results:
 ## Full-scale repeat
 
 1. The notebook recipe reproduces the notebook's failure: on SPX the largest Heston gap is 16.7 PyMC standard deviations and 23% of the draws put $c$ above 2.
-2. Wider i.i.d. noise stays overconfident: $c$ is 3.3 against 14.1, and the Heston intervals are 0.22 to 0.46 times as wide as PyMC's.
+2. Wider i.i.d. noise stays overconfident: $c$ is 3.3 against 14.1, and the Heston intervals are 0.23 to 0.46 times as wide as PyMC's.
 3. With the GP discrepancy, the network agrees with PyMC on SPX: the five Heston means are within 1.15 standard deviations, the widths are 0.69 to 1.43 times PyMC's, and $a$ is 215 against 253 basis points. The length scale $\ell$ is not learned, and $c$ is 0.43 against 1.0.
 4. The discrepancy network is the best calibrated of the three on simulated holdouts (largest coverage error 0.12, and at most 0.06 for eight of nine parameters).
 5. The reduced-scale gaps in $a$, $\omega$ and $\nu$ were a training-budget problem; the $\nu$ gap is not specific to SPX.
 
+## Revised discrepancy prior (D2)
+
+D2 lowers the prior floor of $a$ from 10 to 1 basis point and lets the network infer $\operatorname{logit}\omega$. Everything else is as in the full-scale D1 run.
+
+1. The exact posterior now nests the i.i.d. model: on the synthetic control $a$ is 2.1 basis points and the Heston intervals are 1.0 to 1.8 times as wide as the exact i.i.d. posterior (D1: 1.1 to 5.4). On SPX the D2 and D1 references agree.
+2. The control reference passes the convergence gates; the SPX reference passes $\hat R$ ($\le 1.0087$) and bulk ESS but misses the tail ESS of $\log c$ by 28 draws.
+3. No network draw of $\omega$ leaves $[0, 1]$ (D1: 57%). On SPX the network agrees with PyMC as well as D1 does, and $\ell$ is still not learned.
+4. The network narrows on the control but stays 2.0 to 9.4 times wider than the exact i.i.d. posterior, and its holdout calibration of the Heston parameters is worse (largest error 0.16 against 0.12). It does not yet reach the narrow posteriors of the small-amplitude region.
+5. Near the SPX posterior both networks recover $\ell$ (90% coverage 0.83 and 0.90), so the $\ell$ gap on SPX is specific to SPX: the SPX misfit is not exactly a squared-exponential GP draw.
+
+## Known-truth benchmark
+
+Sixty surfaces per law from Heston with Kou jumps on the 63-quote grid, with known noise: law A has frequent moderate jumps, law B rare crashes. The Heston misfits span 2 to 22 half-spreads RMS with lag-1 correlations of 0.3 to 0.7, around the SPX values.
+
+1. The i.i.d. networks predict only $P(\vartheta)$: their median price error is 6.8 to 11.8 half-spreads, and their 90% intervals cover 21% to 31% of the true prices.
+2. The discrepancy networks predict the true prices within 1.5 to 2.8 half-spreads at the median. D1 covers 78.5% (law A) and 87.9% (law B) of them; D2 covers 74.2% and 81.1%.
+3. The least-squares noise level (1.7 to 30.9) measures the misfit, not the noise ($c \le 1$). The discrepancy networks recover $c$ within 2% to 11% at the median; the i.i.d. networks overstate it 1.4 to 2.4 times.
+4. Coverage of the least-squares pseudo-true parameter is mostly better with a discrepancy term but below nominal; that parameter depends on the assumed noise model, so price coverage is the cleaner test.
+
+## Model expansion
+
+Weighted least-squares fits to the SPX quotes, with the structure left in each residual scored by the GP discrepancy.
+
+1. Rough Heston picks $H = 0.32$ and reduces the RMS misfit only from 13.4 to 12.5 half-spreads; the shared curve stays.
+2. Heston with Kou jumps reduces it to 5.6, with rare large downward jumps (0.029 a year, mean log size 0.85). The shared curve disappears; a smaller, maturity-specific residual remains (GP amplitude 27 basis points, lag-1 correlation 0.43).
+3. On the synthetic control both expansions return Heston ($H = 0.499$; tiny jumps).
+4. The GP discrepancy on Heston still fits SPX better than jumps alone: a log-likelihood gain of 80 with three extra parameters, against 54.6 with four.
+
 ## Next steps
 
-1. **Converged reference.** DEMetropolisZ with 4 × 20,000 draws still gives $\hat R$ up to 1.03 in nine dimensions. Run more chains on a larger machine, or use a gradient-based sampler with a differentiable pricer.
-2. **Nest the i.i.d. model.** Lower the prior bound of $a$ to about 1 basis point, so data without discrepancy keep the i.i.d. precision.
-3. **Network accuracy near the observed posterior.** At full scale the remaining gaps are in $\ell$ and $c$, and 57% of the $\omega$ draws exceed 1. Infer $\omega$ on a logit scale, and judge a truncated second round near the SPX posterior by the local test.
-4. **Discrepancy family.** Add a shared low-order polynomial in $z$ (skew and curvature) to the Gaussian process, and check whether the $\nu$ gap and the predictive p-values improve.
-5. **Model expansion.** Fit rough Bergomi to the same quotes and check whether the discrepancy amplitude collapses.
-6. **Notebook check.** Report the least-squares checks of the ablation ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
-7. **Known-truth benchmark.** Fit Heston to surfaces simulated from rough Bergomi or SVJ, where the structured misfit is known, and measure coverage of the pseudo-true parameters with and without the discrepancy term.
+1. **Amortize the expanded model.** Train the network on Heston with jumps plus a small discrepancy term, and compare it with PyMC on SPX. The expansion shows that this is where most of the misfit lives.
+2. **Small-amplitude resolution.** Give the D2 network more training data where $a$ is small, or train in two stages, so that data with little discrepancy keep the i.i.d. precision.
+3. **Converged references.** Use a gradient-based sampler with a differentiable pricer for the nine- and thirteen-parameter models; DEMetropolisZ needs 25 to 30 minutes per run and still misses the gates on SPX.
+4. **Discrepancy family.** The $\ell$ gap is specific to SPX. Try a kernel with a heavier tail in $z$, or a shared low-order polynomial plus the GP, and check the predictive p-values.
+5. **Notebook check.** Report the least-squares checks ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
+6. **More market days.** One SPX observation carries every market conclusion; repeat the checks on other dates.
+7. **Rough Bergomi.** Fit by simulation for completeness; rough Heston gained little.
