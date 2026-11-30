@@ -1,0 +1,77 @@
+{
+ "heston_limit": [
+  {
+   "n_steps": 100,
+   "u_scale": 40.0,
+   "seconds": 0.04419422149658203,
+   "max_abs_error_half_spreads": 1.045469190918037
+  },
+  {
+   "n_steps": 100,
+   "u_scale": 80.0,
+   "seconds": 0.04521298408508301,
+   "max_abs_error_half_spreads": 0.04820644825440468
+  },
+  {
+   "n_steps": 200,
+   "u_scale": 40.0,
+   "seconds": 0.08695411682128906,
+   "max_abs_error_half_spreads": 1.0344647280411439
+  },
+  {
+   "n_steps": 200,
+   "u_scale": 80.0,
+   "seconds": 0.08879780769348145,
+   "max_abs_error_half_spreads": 0.017477605655187745
+  },
+  {
+   "n_steps": 400,
+   "u_scale": 40.0,
+   "seconds": 0.19126081466674805,
+   "max_abs_error_half_spreads": 1.0317135961970416
+  },
+  {
+   "n_steps": 400,
+   "u_scale": 80.0,
+   "seconds": 0.2026042938232422,
+   "max_abs_error_half_spreads": 0.015409810119226805
+  }
+ ],
+ "rough_convergence_at_H_0.1": [
+  {
+   "n_steps": 100,
+   "max_abs_change_vs_800_half_spreads": 0.6399673541320965
+  },
+  {
+   "n_steps": 200,
+   "max_abs_change_vs_800_half_spreads": 0.20079638106716402
+  },
+  {
+   "n_steps": 400,
+   "max_abs_change_vs_800_half_spreads": 0.05063602153958868
+  }
+ ],
+ "theta": [
+  0.028069944065556157,
+  5.067787942612336,
+  0.053491521311300375,
+  1.8042533821119435,
+  -0.6967510189085184
+ ],
+ "chosen": {
+  "n_steps": 400,
+  "u_scale": 80.0
+ },
+ "versions": {
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}
