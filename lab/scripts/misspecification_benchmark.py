@@ -79,14 +79,16 @@ def cmd_simulate(args):
     payload.mkdir(parents=True, exist_ok=True)
     if (payload / "benchmark.npz").exists():
         raise FileExistsError("benchmarks are immutable")
-    rng = np.random.default_rng(np.random.SeedSequence([SEED, args.count]))
+    jump_ranges = JUMP_RANGES if args.jump_ranges is None else np.array(args.jump_ranges, float).reshape(4, 2)
+    seeds = [SEED, args.count] if args.jump_ranges is None else [SEED, args.count, *np.round(1000 * jump_ranges).astype(int).ravel()]
+    rng = np.random.default_rng(np.random.SeedSequence(seeds))
     pilot = base.make_pilot("wide")
     b = base.half_spread()
     rows, started = [], time.time()
     accuracy = []
     while len(rows) < args.count:
         heston = rng.uniform(HESTON_RANGES[:, 0], HESTON_RANGES[:, 1])
-        jumps = rng.uniform(JUMP_RANGES[:, 0], JUMP_RANGES[:, 1])
+        jumps = rng.uniform(jump_ranges[:, 0], jump_ranges[:, 1])
         c_true = rng.uniform(*C_RANGE)
         eps = rng.standard_normal(63)
         try:
@@ -108,7 +110,7 @@ def cmd_simulate(args):
     record = {"format": "misspecification_benchmark_v1", "seed": SEED, "count": args.count,
               "law": {"heston_uniform_ranges": dict(zip(PHYSICAL, HESTON_RANGES.tolist())),
                       "kou_jump_uniform_ranges": dict(zip(("intensity", "up_probability", "up_rate", "down_rate"),
-                                                          JUMP_RANGES.tolist())),
+                                                          jump_ranges.tolist())),
                       "c_uniform_range": C_RANGE, "noise": "y = P_SVJ + c b eps, eps ~ N(0, I)",
                       "pricer": f"control_variate.european_price, {NODES} nodes, cutoff {CUTOFF}"},
               "pricing_check_max_abs_change_in_half_spreads_when_doubling": accuracy,
@@ -320,6 +322,8 @@ def main():
         if name == "simulate":
             p.add_argument("--payload", required=True)
             p.add_argument("--count", type=int, default=40)
+            p.add_argument("--jump-ranges", type=lambda text: [float(v) for v in text.split(",")], default=None,
+                           help="eight numbers: low,high of the intensity, the up probability, the up rate and the down rate")
         if name == "evaluate":
             p.add_argument("--model", required=True, help="directory with best.keras and preprocessor.pkl")
             p.add_argument("--kind", choices=("iid", "discrepancy"), required=True)
