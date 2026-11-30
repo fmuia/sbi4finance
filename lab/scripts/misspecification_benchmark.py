@@ -266,7 +266,40 @@ def cmd_report(args):
     fig.savefig(figures / "benchmark-coverage.png", dpi=130)
     plt.close(fig)
 
+    # Per data set: price coverage and accuracy against the size of the misfit, and the recovered noise level.
+    misfit = bench["misfit_rms"]
+    edges = np.quantile(misfit, [0, 1 / 3, 2 / 3, 1])
+    tercile = np.clip(np.searchsorted(edges, misfit, side="right") - 1, 0, 2)
+    by_tercile = {}
+    fig, axes = plt.subplots(1, 3, figsize=(17, 4.2))
+    for name in names:
+        cover = np.asarray(evaluations[name]["price_coverage_90"]["per_dataset"], float)
+        rmse = np.asarray(evaluations[name]["price_rmse_half_spreads"]["per_dataset"], float)
+        c_post = np.asarray(evaluations[name]["noise_c_median"], float)
+        means = [float(cover[tercile == t].mean()) for t in range(3)]
+        by_tercile[name] = means
+        line = axes[0].plot(misfit, cover, "o", ms=3.5, alpha=.5, label=name)[0]
+        axes[0].plot([np.median(misfit[tercile == t]) for t in range(3)], means, "-", color=line.get_color(), lw=2)
+        axes[1].plot(misfit, rmse, "o", ms=3.5, alpha=.6, color=line.get_color(), label=name)
+        axes[2].plot(bench["c_true"], c_post, "o", ms=3.5, alpha=.6, color=line.get_color(), label=name)
+    axes[0].axhline(.9, color="black", lw=.8)
+    axes[0].set(xlabel="RMS misfit of the best Heston surface (half-spreads)", ylabel="share of quotes covered",
+                ylim=(-.02, 1.02), title="90% price coverage per data set\n(lines: means by tercile of the misfit)")
+    top = float(misfit.max())
+    axes[1].plot([0, top], [0, top], ":", color="black", lw=1, label="error = misfit")
+    axes[1].set(xlabel="RMS misfit of the best Heston surface (half-spreads)",
+                ylabel="RMS error of the predicted signal (half-spreads)", title="Accuracy of the predicted noiseless prices")
+    axes[2].plot([.4, 1.], [.4, 1.], ":", color="black", lw=1, label="recovered = true")
+    axes[2].set(xlabel="true noise multiplier $c$", ylabel="posterior median of $c$", yscale="log",
+                title="Recovered quote-noise level")
+    for ax in axes:
+        ax.legend(fontsize=7)
+    fig.tight_layout()
+    fig.savefig(figures / "benchmark-by-dataset.png", dpi=130)
+    plt.close(fig)
+
     results = {"format": "misspecification_benchmark_results_v1", "benchmark": json.loads((evidence / "benchmark.json").read_text()),
+               "misfit_tercile_edges_half_spreads": edges, "price_coverage_90_by_misfit_tercile": by_tercile,
                "evaluations": {n: {k: v for k, v in e.items() if k not in ("price_coverage_90", "price_rmse_half_spreads",
                                                                          "noise_c_median")}
                                | {"price_coverage_90": e["price_coverage_90"]["mean"],
