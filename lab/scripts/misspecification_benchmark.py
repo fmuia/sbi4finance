@@ -121,12 +121,22 @@ def cmd_simulate(args):
     np.savez_compressed(out / "benchmark-data.npz", **arrays)
 
 
+class _Unpickler(pickle.Unpickler):
+    """The ablation arms were trained with misspecification_study.py run as __main__, so their pickles name
+    __main__.Preprocessor; map that name to the class in the imported module."""
+
+    def find_class(self, module, name):
+        if module == "__main__" and name == "Preprocessor":
+            return base.Preprocessor
+        return super().find_class(module, name)
+
+
 def load_network(model_dir):
     import bayesflow  # noqa: F401
     import keras
     keras.utils.set_random_seed(SEED + 1)
     with open(Path(model_dir) / "preprocessor.pkl", "rb") as stream:
-        pre = pickle.load(stream)
+        pre = _Unpickler(stream).load()
     return keras.saving.load_model(Path(model_dir) / "best.keras"), pre
 
 
