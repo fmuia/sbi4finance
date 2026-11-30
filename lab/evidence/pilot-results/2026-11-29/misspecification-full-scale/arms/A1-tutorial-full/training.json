@@ -1,0 +1,49 @@
+{
+ "format": "misspecification_training_v1",
+ "arm": "A1-tutorial",
+ "tag": "-full",
+ "config": {
+  "rescale": true,
+  "transform": "zca",
+  "noise": "fixed",
+  "prior": "narrow",
+  "seed": 1
+ },
+ "prior": {
+  "family": "uniform",
+  "c_bounds": [
+   0.5,
+   2.0
+  ],
+  "target": "c"
+ },
+ "train_rows": 300000,
+ "validation_rows": 10000,
+ "whitening_rows": 10000,
+ "epochs": 300,
+ "batch_size": 256,
+ "network": "FlowMatching, MLP 3x128, dropout 0.1",
+ "optimizer": "BasicWorkflow default for fit_offline",
+ "keras_seed": 291130,
+ "selected_epoch": 283,
+ "selected_val_loss": 0.14360378682613373,
+ "final_val_loss": 0.14847004413604736,
+ "seconds": 3902.733202934265,
+ "bank_sha256": "aff003a4e955e1074760afe0f5424bd96005ac1add4c356f466369dcea557179",
+ "best_sha256": "0d2b7dd564512fba8445f4090de8424791965324331975e68b03d3a54f013217",
+ "final_sha256": "756125880c12196feb55d8f58c3d2dac475709b8c07086f108068ecfb0056e79",
+ "smoke": false,
+ "code_revision": "5ccf794441cda9d07582c98da936efc5af8db2dd",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "arm64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}

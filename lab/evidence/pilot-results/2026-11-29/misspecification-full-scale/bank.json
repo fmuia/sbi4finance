@@ -1,0 +1,62 @@
+{
+ "format": "misspecification_bank_v1",
+ "seed": 291129,
+ "splits": {
+  "train": 300000,
+  "validation": 10000,
+  "test": 1000
+ },
+ "smoke": false,
+ "physical_prior": {
+  "family": "independent uniform",
+  "names": [
+   "initial_variance",
+   "kappa",
+   "theta",
+   "vol_of_vol",
+   "rho"
+  ],
+  "bounds": [
+   [
+    0.01,
+    0.16
+   ],
+   [
+    0.1,
+    10.0
+   ],
+   [
+    0.01,
+    0.16
+   ],
+   [
+    0.1,
+    3.0
+   ],
+   [
+    -0.95,
+    -0.1
+   ]
+  ]
+ },
+ "pricer": "HestonGridPilot.prices (Black control variate), task of the notebook",
+ "task_sha256": "1cdb77923ce920df5ce358288776c35d60209a1bc2ceb6a942574bed55af5a9c",
+ "noise_common_random_numbers": "u ~ U(0,1) for c; eps ~ N(0,1) per quote",
+ "pricing_failures_replaced": [],
+ "seconds": 251.1182701587677,
+ "workers": 6,
+ "bank_sha256": "aff003a4e955e1074760afe0f5424bd96005ac1add4c356f466369dcea557179",
+ "code_revision": "5ccf794441cda9d07582c98da936efc5af8db2dd",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "arm64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}

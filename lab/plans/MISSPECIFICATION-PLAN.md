@@ -1,6 +1,6 @@
 # Misspecification study: the Heston SPX notebook
 
-**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)). Its nine-parameter PyMC references are stable across runs but do not pass the convergence gates. The full-scale repeat is scripted in [`scripts/misspecification_full_scale.sh`](../scripts/misspecification_full_scale.sh) and waits for a machine with more cores.
+**Status, 29 November 2026.** The reduced-scale ablation is complete ([record](../evidence/pilot-results/2026-11-29/misspecification-ablation/README.md)). Step 3, a structured discrepancy term, has a first round at reduced scale ([record](../evidence/pilot-results/2026-11-29/misspecification-discrepancy/README.md)). Its nine-parameter PyMC references are stable across runs but do not pass the convergence gates. The full-scale repeat (300,000 surfaces, 300 epochs) ran on a laptop ([record](../evidence/pilot-results/2026-11-29/misspecification-full-scale/README.md)).
 
 ## The problem
 
@@ -73,11 +73,19 @@ First-round results:
 3. Posterior predictive p-values for residual structure rise from 0.00 to 0.025 and 0.08. The SPX quotes are close to the support, not fully inside it.
 4. The network gets $c$ right but underestimates $a$ and $\omega$ and overestimates $\nu$. A local test on data simulated near the SPX posterior shows the same bias in $a$ and $\omega$, but not in $\nu$. The $a$ and $\omega$ gaps are network error in that region; the $\nu$ gap is specific to SPX.
 
+## Full-scale repeat
+
+1. The notebook recipe reproduces the notebook's failure: on SPX the largest Heston gap is 16.7 PyMC standard deviations and 23% of the draws put $c$ above 2.
+2. Wider i.i.d. noise stays overconfident: $c$ is 3.3 against 14.1, and the Heston intervals are 0.22 to 0.46 times as wide as PyMC's.
+3. With the GP discrepancy, the network agrees with PyMC on SPX: the five Heston means are within 1.15 standard deviations, the widths are 0.69 to 1.43 times PyMC's, and $a$ is 215 against 253 basis points. The length scale $\ell$ is not learned, and $c$ is 0.43 against 1.0.
+4. The discrepancy network is the best calibrated of the three on simulated holdouts (largest coverage error 0.12, and at most 0.06 for eight of nine parameters).
+5. The reduced-scale gaps in $a$, $\omega$ and $\nu$ were a training-budget problem; the $\nu$ gap is not specific to SPX.
+
 ## Next steps
 
 1. **Converged reference.** DEMetropolisZ with 4 × 20,000 draws still gives $\hat R$ up to 1.03 in nine dimensions. Run more chains on a larger machine, or use a gradient-based sampler with a differentiable pricer.
 2. **Nest the i.i.d. model.** Lower the prior bound of $a$ to about 1 basis point, so data without discrepancy keep the i.i.d. precision.
-3. **Network accuracy near the observed posterior.** Train at full scale, then add a truncated second round restricted to the region where the first-round posterior for SPX has mass. Judge it by the local test.
+3. **Network accuracy near the observed posterior.** At full scale the remaining gaps are in $\ell$ and $c$, and 57% of the $\omega$ draws exceed 1. Infer $\omega$ on a logit scale, and judge a truncated second round near the SPX posterior by the local test.
 4. **Discrepancy family.** Add a shared low-order polynomial in $z$ (skew and curvature) to the Gaussian process, and check whether the $\nu$ gap and the predictive p-values improve.
 5. **Model expansion.** Fit rough Bergomi to the same quotes and check whether the discrepancy amplitude collapses.
 6. **Notebook check.** Report the least-squares checks of the ablation ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
