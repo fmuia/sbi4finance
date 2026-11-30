@@ -48,6 +48,34 @@ NAMES = PHYSICAL + EXTRA
 EXTRA_BOUNDS = np.array([[np.log(.25), np.log(30.)], [np.log(10.), np.log(1000.)], [np.log(.1), np.log(2.)], [0., 1.]])
 C_BOUNDS = (.25, 30.)
 ELL_GRID = np.exp(np.linspace(EXTRA_BOUNDS[2, 0], EXTRA_BOUNDS[2, 1], 512))
+# Model variants. D1: the first round. D2: the prior floor of a falls to 1 basis point, so data without a
+# discrepancy are representable, and the network infers logit(omega), so its draws respect [0, 1].
+VARIANTS = {"D1": {"log_a": (np.log(10.), np.log(1000.)), "omega_target": "omega", "reference_prefix": ""},
+            "D2": {"log_a": (np.log(1.), np.log(1000.)), "omega_target": "logit_omega", "reference_prefix": "D2-"}}
+VARIANT = "D1"
+NET_NAMES = list(NAMES)
+
+
+def set_variant(name):
+    global VARIANT, NET_NAMES
+    VARIANT = name
+    EXTRA_BOUNDS[1] = VARIANTS[name]["log_a"]
+    NET_NAMES = PHYSICAL + ["log_c", "log_a", "log_ell", VARIANTS[name]["omega_target"]]
+
+
+def to_network(values):
+    values = np.array(values, dtype=float, copy=True)
+    if VARIANTS[VARIANT]["omega_target"] == "logit_omega":
+        omega = np.clip(values[..., 8], 1e-6, 1 - 1e-6)
+        values[..., 8] = np.log(omega) - np.log1p(-omega)
+    return values
+
+
+def from_network(values):
+    values = np.array(values, dtype=float, copy=True)
+    if VARIANTS[VARIANT]["omega_target"] == "logit_omega":
+        values[..., 8] = 1 / (1 + np.exp(-values[..., 8]))
+    return values
 JITTER = 1e-6
 ABLATION = LAB / "evidence" / "pilot-results" / "2026-11-29" / "misspecification-ablation"
 
@@ -270,7 +298,7 @@ def cmd_reference(args):
     pilot = base.make_pilot("wide")
     y = base.panel_observations()[args.case]
     box = bounds()
-    name = args.name or args.case
+    name = VARIANTS[VARIANT]["reference_prefix"] + (args.name or args.case)
     evidence, payload = Path(args.evidence) / "references" / name, Path(args.payload) / "references" / name
     if (evidence / "run.json").exists():
         raise FileExistsError("reference outputs are immutable")
@@ -285,7 +313,8 @@ def cmd_reference(args):
         return gaussian_loglik(y, pilot.prices(np.r_[theta, 1.0]), cov)
 
     started = time.time()
-    run = {"format": "misspecification_discrepancy_reference_v1", "case": args.case, "names": NAMES, "bounds": box.tolist(),
+    run = {"format": "misspecification_discrepancy_reference_v1", "variant": VARIANT, "case": args.case, "names": NAMES,
+           "bounds": box.tolist(),
            "seed": args.seed, "tune": args.tune, "draws": args.draws, "chains": 4, "cores": 1,
            "sampler": "PyMC DEMetropolisZ via sbi4finance.calibration.reference; data-only Powell initialization; "
                       "uniform priors in the sampled coordinates", "status": "started",
@@ -316,20 +345,21 @@ def cmd_reference(args):
 
 def _workflow():
     import bayesflow as bf
-    adapter = bf.Adapter().concatenate(NAMES, into="inference_variables").rename("observations", "inference_conditions")
+    adapter = bf.Adapter().concatenate(NET_NAMES, into="inference_variables").rename("observations", "inference_conditions")
     return bf.BasicWorkflow(adapter=adapter, standardize="inference_variables",
                             inference_network=bf.networks.FlowMatching(subnet_kwargs={"widths": (128,) * 3, "dropout": .1}))
 
 
 def _pack(truth, observations):
-    data = {name: truth[:, [i]].astype(np.float32) for i, name in enumerate(NAMES)}
+    truth = to_network(truth)
+    data = {name: truth[:, [i]].astype(np.float32) for i, name in enumerate(NET_NAMES)}
     data["observations"] = np.asarray(observations, dtype=np.float32)
     return data
 
 
 def cmd_train(args):
     import keras
-    run_name = "D1-discrepancy" + args.tag
+    run_name = f"{VARIANT}-discrepancy{args.tag}"
     out = Path(args.payload) / "models" / run_name
     if (out / "best.keras").exists():
         raise FileExistsError("trained runs are immutable")
@@ -355,8 +385,9 @@ def cmd_train(args):
                                                   rng.standard_normal((n, 63)))
         noisy = clean + delta + np.exp(log_c)[:, None] * spreads * rng.standard_normal((n, 63))
         batch["observations"] = pre(noisy).astype(np.float32)
-        for name, value in zip(EXTRA, (log_c, log_a, log_ell, rho)):
-            batch[name] = value[:, None].astype(np.float32)
+        extra = to_network(np.column_stack([np.zeros((n, 5)), log_c, log_a, log_ell, rho]))[:, 5:]
+        for k, name in enumerate(NET_NAMES[5:]):
+            batch[name] = extra[:, [k]].astype(np.float32)
         return batch
 
     keras.utils.set_random_seed(SEED + 100 + args.seed)
@@ -384,7 +415,8 @@ def cmd_train(args):
     approximator.set_weights(final_weights)
     with open(out / "preprocessor.pkl", "wb") as stream:
         pickle.dump(pre, stream)
-    record = {"format": "misspecification_discrepancy_training_v1", "run": run_name, "names": NAMES,
+    record = {"format": "misspecification_discrepancy_training_v1", "run": run_name, "variant": VARIANT,
+              "names": NAMES, "network_names": NET_NAMES,
               "bounds": bounds().tolist(), "train_rows": len(raw), "validation_rows": len(v_raw),
               "whitening_rows": base.WHITENING_ROWS, "epochs": epochs, "batch_size": base.BATCH,
               "noise": "fresh c, eps and discrepancy draws in every batch", "preprocessing": "rescale by b, then ZCA",
@@ -405,7 +437,8 @@ def cmd_train(args):
 def reference_name(case, evidence, references=None):
     """The longer run <case>-long replaces the first run <case> once it exists."""
     root = Path(references or Path(evidence) / "references")
-    for name in (f"{case}-long", case):
+    prefix = VARIANTS[VARIANT]["reference_prefix"]
+    for name in (f"{prefix}{case}-long", f"{prefix}{case}"):
         if (root / name / "display-draws.npz").exists():
             return root / name
     return None
@@ -422,7 +455,7 @@ def reference_draws(case, evidence, references=None):
 def cmd_evaluate(args):
     import bayesflow  # noqa: F401
     import keras
-    run_name = "D1-discrepancy" + args.tag
+    run_name = f"{VARIANT}-discrepancy{args.tag}"
     models = Path(args.payload) / "models" / run_name
     with open(models / "preprocessor.pkl", "rb") as stream:
         pre = pickle.load(stream)
@@ -432,7 +465,7 @@ def cmd_evaluate(args):
 
     def sample(raw, count):
         values = approximator.sample(conditions={"observations": pre(raw).astype(np.float32)}, num_samples=count)
-        return np.concatenate([np.asarray(values[name], dtype=float) for name in NAMES], axis=-1)
+        return from_network(np.concatenate([np.asarray(values[name], dtype=float) for name in NET_NAMES], axis=-1))
 
     started = time.time()
     bank, factors = base.load_bank(args.ablation_payload), GridFactors()
@@ -477,7 +510,7 @@ def cmd_local(args):
     """
     import bayesflow  # noqa: F401
     import keras
-    run_name = "D1-discrepancy" + args.tag
+    run_name = f"{VARIANT}-discrepancy{args.tag}"
     models = Path(args.payload) / "models" / run_name
     with open(models / "preprocessor.pkl", "rb") as stream:
         pre = pickle.load(stream)
@@ -491,13 +524,13 @@ def cmd_local(args):
                      + np.linalg.cholesky(covariance(np.exp(row[5]), np.exp(row[6]), np.exp(row[7]), np.clip(row[8], 0, 1)))
                      @ rng.standard_normal(63) for row in truth])
     values = approximator.sample(conditions={"observations": pre(data).astype(np.float32)}, num_samples=args.draws)
-    draws = np.concatenate([np.asarray(values[name], dtype=float) for name in NAMES], axis=-1)
+    draws = from_network(np.concatenate([np.asarray(values[name], dtype=float) for name in NET_NAMES], axis=-1))
     ref_sd = ref.std(0, ddof=1)
     coverage = {f"{int(100 * q)}": ((truth >= np.quantile(draws, (1 - q) / 2, axis=1))
                                     & (truth <= np.quantile(draws, (1 + q) / 2, axis=1))).mean(0) for q in (.5, .9)}
     spx = approximator.sample(conditions={"observations": pre(base.panel_observations()["market"][None]).astype(np.float32)},
                               num_samples=args.draws)
-    spx = np.concatenate([np.asarray(spx[name], dtype=float) for name in NAMES], axis=-1)[0]
+    spx = from_network(np.concatenate([np.asarray(spx[name], dtype=float) for name in NET_NAMES], axis=-1))[0]
     result = {"format": "misspecification_discrepancy_local_v1", "run": run_name, "checkpoint": args.checkpoint,
               "reference": reference_name("market", args.evidence, args.references).name, "names": NAMES,
               "cases": args.cases, "draws": args.draws,
@@ -523,6 +556,7 @@ def main():
         p = sub.add_parser(name)
         p.add_argument("--evidence", required=True)
         p.add_argument("--payload", default=None)
+        p.add_argument("--variant", choices=list(VARIANTS), default="D1")
         p.add_argument("--ablation-payload", default="/home/claude/payloads/misspec-2026-11-29",
                        help="payload of the ablation: its bank and least-squares cache are reused")
         if name == "reference":
@@ -550,6 +584,7 @@ def main():
             p.add_argument("--case-draws", type=int, default=4096)
             p.add_argument("--references", default=None, help="directory of the discrepancy references")
     args = parser.parse_args()
+    set_variant(args.variant)
     {"design": cmd_design, "units": cmd_units, "reference": cmd_reference, "train": cmd_train, "evaluate": cmd_evaluate,
      "local": cmd_local, "report": lambda a: cmd_report(a)}[args.command](args)
 
