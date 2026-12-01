@@ -48,6 +48,11 @@ MODELS = {
     "svj": {"names": HESTON_NAMES + ["jump_intensity", "jump_up_probability", "jump_up_rate", "jump_down_rate"],
             "bounds": np.r_[HESTON_BOUNDS, [[.001, 20.], [.001, .999], [2., 500.], [.5, 500.]]],
             "label": "Heston + Kou jumps"},
+    "svj2": {"names": HESTON_NAMES + [f"{name}_2" for name in HESTON_NAMES] + ["jump_intensity", "jump_up_probability",
+                                                                              "jump_up_rate", "jump_down_rate"],
+             "bounds": np.r_[HESTON_BOUNDS, [[1e-4, .16], [.01, 30.], [1e-4, .2], [.05, 5.], [-.99, .99]],
+                             [[.001, 20.], [.001, .999], [2., 500.], [.5, 500.]]],
+             "label": "two-factor Heston + jumps"},
 }
 N_STEPS, U_SCALE = 400, 80.
 CASE_LABELS = {"market": "SPX quotes", "synthetic-market-like": "synthetic control (Heston data)"}
@@ -118,11 +123,37 @@ def rough_prices(params, n_steps=N_STEPS, u_scale=U_SCALE):
     return out
 
 
+def double_heston_prices(params, u_scale=U_SCALE):
+    """Two independent Heston variance factors (Christoffersen, Heston and Jacobs, 2009) plus Kou jumps: the
+    characteristic function is the product of the factors' functions; prices from the Lewis formula."""
+    from sbi4f_tutorial.heston_options import model as heston_model
+    records = base.read_task()["records"]
+    F, K, D, T = (np.asarray(records[k], float) for k in ("forward", "strike", "discount", "maturity"))
+    put = np.asarray(records["option_type"]) == "put"
+    v1, k1, t1, n1, r1, v2, k2, t2, n2, r2, lam, p, up, down = params
+    jumps = dict(jump_up_probability=p, jump_up_rate=up, jump_down_rate=down)
+    first = dict(kappa=k1, theta=t1, vol_of_vol=n1, rho=r1, jump_intensity=lam, **jumps)
+    second = dict(kappa=k2, theta=t2, vol_of_vol=n2, rho=r2, jump_intensity=0., **jumps)
+    out = np.empty(len(F))
+    for t in np.unique(T):
+        idx = np.flatnonzero(T == t)
+        u, w = gl_panels(u_scale / np.sqrt(t))
+        phi = (heston_model.characteristic_function(u - .5j, t, first, v1)
+               * heston_model.characteristic_function(u - .5j, t, second, v2))
+        f, k = F[idx], K[idx]
+        integrand = (np.exp(1j * np.outer(np.log(f / k), u)) * phi[None, :]).real / (u * u + .25)[None, :]
+        call = f - np.sqrt(f * k) / np.pi * (integrand @ w)
+        out[idx] = D[idx] * np.where(put[idx], call - f + k, call)
+    return out
+
+
 def model_prices(model, params, pilot):
     if model == "heston":
         return pilot.prices(np.r_[params, 1.0])
     if model == "rough":
         return rough_prices(params)
+    if model == "svj2":
+        return double_heston_prices(params)
     return bench.svj_prices(params[:5], params[5:])
 
 
@@ -236,10 +267,13 @@ def cmd_fit(args):
     noise_dirs = disc._noise_directions(args.ablation_payload)
     order = [np.flatnonzero(d["maturity"] == t)[np.argsort(d["z"][d["maturity"] == t])] for t in np.unique(d["maturity"])]
     out = Path(args.evidence)
+    previous = json.loads((out / "fits.json").read_text()) if (out / "fits.json").exists() else None
     results = {"format": "misspecification_model_expansion_v1", "model_note": __doc__.split("Run from")[0].strip(),
                "rough_pricer": {"n_steps": N_STEPS, "u_scale": U_SCALE}, "svj_pricer": {"nodes": bench.NODES,
                "cutoff": bench.CUTOFF}, "bounds": {m: dict(zip(spec["names"], spec["bounds"].tolist()))
                                                  for m, spec in MODELS.items()}, "fits": {}}
+    if previous is not None:
+        results["fits"] = previous["fits"]
 
     def diagnostics(residual):
         projection = residual @ noise_dirs
@@ -256,7 +290,12 @@ def cmd_fit(args):
             "svj": [np.r_[theta_h, .5, .2, 30., 10.], np.r_[theta_h, 2., .3, 40., 20.], [.02, 2., .04, 1., -.7, .2, .1, 25., 5.],
                     [.03, 4., .05, 1.5, -.6, 5., .4, 60., 30.], [.02, 1., .04, .6, -.7, 1., .2, 50., 8.]],
         }
-        results["fits"][case] = {}
+        svj = results["fits"][case].get("svj", {}).get("params")
+        svj = np.array(list(svj.values())) if svj else np.r_[theta_h, .5, .2, 30., 10.]
+        starts["svj2"] = [np.r_[svj[:5] * [.6, 1, .6, 1, 1], .01, 10., .01, 1., -.9, svj[5:]],
+                          np.r_[svj[:5] * [.5, 1, .5, 1, 1], .012, .5, .02, .5, -.5, svj[5:]],
+                          np.r_[.015, 3., .02, 1.2, -.7, .01, .3, .03, .4, -.3, .5, .3, 30., 8.]]
+        results["fits"].setdefault(case, {})
         for model in args.models:
             spec = MODELS[model]
             print(case, model, flush=True)
@@ -342,14 +381,99 @@ def figures(results, out, d):
     plt.close(fig)
 
 
+def cmd_holdout(args):
+    """Leave one maturity out: fit each model to the other six maturities and price the held-out one."""
+    pilot = base.make_pilot("wide")
+    b = base.half_spread()
+    out = Path(args.evidence)
+    fits = json.loads((out / "fits.json").read_text())["fits"]
+    T = np.asarray(base.read_task()["records"]["maturity"], float)
+    maturities = np.unique(T)
+    results = {"format": "misspecification_holdout_v1", "maturities": maturities, "models": {}}
+    for case in args.cases:
+        y = base.panel_observations()[case]
+        results["models"][case] = {}
+        for model in args.models:
+            spec = MODELS[model]
+            full = np.array(list(fits[case][model]["params"].values()))
+            others = [np.array(start["start"]) for start in fits[case][model]["starts"]]
+            folds = []
+            started = time.time()
+            for t in maturities:
+                train = T != t
+                best = None
+                for start in [full] + others[:args.extra_starts]:
+                    from scipy.optimize import least_squares
+                    lower, upper = spec["bounds"][:, 0], spec["bounds"][:, 1]
+
+                    def residual(params):
+                        try:
+                            r = (y - model_prices(model, params, pilot)) / b
+                        except (ValueError, FloatingPointError, np.linalg.LinAlgError):
+                            return np.full(int(train.sum()), 1e3)
+                        return r[train] if np.all(np.isfinite(r)) else np.full(int(train.sum()), 1e3)
+
+                    res = least_squares(residual, np.clip(start, lower + 1e-6, upper - 1e-6), bounds=(lower, upper),
+                                        x_scale=upper - lower, max_nfev=args.max_nfev)
+                    best = res if best is None or res.cost < best.cost else best
+                held = ((y - model_prices(model, best.x, pilot)) / b)[~train]
+                folds.append({"maturity": float(t), "train_rms_half_spreads": float(np.sqrt(np.mean(best.fun ** 2))),
+                              "heldout_rms_half_spreads": float(np.sqrt(np.mean(held ** 2))), "heldout_residual": held})
+                print(case, model, f"T={t:.3f}", "train", round(folds[-1]["train_rms_half_spreads"], 2), "held out",
+                      round(folds[-1]["heldout_rms_half_spreads"], 2), flush=True)
+            pooled = np.concatenate([f["heldout_residual"] for f in folds])
+            results["models"][case][model] = {"folds": folds, "pooled_heldout_rms_half_spreads": float(np.sqrt(np.mean(pooled ** 2))),
+                                              "parameters": len(spec["names"]), "seconds": time.time() - started}
+            print(case, model, "pooled held-out RMS", round(results["models"][case][model]["pooled_heldout_rms_half_spreads"], 2), flush=True)
+            base.write_json(out / "holdout.json", results)
+    holdout_figure(out)
+
+
+def holdout_figure(out):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    out = Path(out)
+    results = json.loads((out / "holdout.json").read_text())
+    fits = json.loads((out / "fits.json").read_text())["fits"]
+    market = results["models"]["market"]
+    models = [m for m in ("heston", "svj", "svj2") if m in market]
+    maturities = np.asarray(results["maturities"], float)
+    colors = {"heston": "#b0b0b0", "svj": "#6baed6", "svj2": "#1f4e79"}
+    fig, axes = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw={"width_ratios": [2.2, 1]})
+    width = .8 / len(models)
+    for j, model in enumerate(models):
+        held = [f["heldout_rms_half_spreads"] for f in market[model]["folds"]]
+        axes[0].bar(np.arange(len(maturities)) + (j - (len(models) - 1) / 2) * width, held, width, color=colors[model],
+                    label=MODELS[model]["label"])
+    axes[0].set_xticks(np.arange(len(maturities)), [f"{t:.3f}" for t in maturities])
+    axes[0].set(xlabel="held-out maturity (years)", ylabel="RMS error on the held-out quotes (half-spreads)",
+                title="Leave one maturity out: fit on six maturities, price the seventh")
+    axes[0].legend(fontsize=8)
+    x = np.arange(len(models))
+    axes[1].bar(x - .2, [fits["market"][m]["rms_half_spreads"] for m in models], .4, color="#b0b0b0", label="in sample (all quotes)")
+    axes[1].bar(x + .2, [market[m]["pooled_heldout_rms_half_spreads"] for m in models], .4, color="#1f4e79",
+                label="held out, pooled over the seven folds")
+    axes[1].set_xticks(x, [MODELS[m]["label"].replace(" + ", "\n+ ") + f"\n({len(MODELS[m]['names'])} parameters)"
+                           for m in models], fontsize=8)
+    axes[1].set(ylabel="RMS error (half-spreads)", title="In sample against held out")
+    axes[1].legend(fontsize=8)
+    fig.tight_layout()
+    (out / "expansion-figures").mkdir(exist_ok=True)
+    fig.savefig(out / "expansion-figures" / "holdout-by-maturity.png", dpi=130)
+    plt.close(fig)
+
+
 def cmd_figures(args):
     figures(json.loads((Path(args.evidence) / "fits.json").read_text()), Path(args.evidence), disc.design())
+    if (Path(args.evidence) / "holdout.json").exists():
+        holdout_figure(args.evidence)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("validate", "fit", "figures"):
+    for name in ("validate", "fit", "figures", "holdout"):
         p = sub.add_parser(name)
         p.add_argument("--evidence", required=True)
         p.add_argument("--ablation-payload", default="/home/claude/payloads/misspec-2026-11-29")
@@ -358,9 +482,14 @@ def main():
             p.add_argument("--models", nargs="+", default=list(MODELS), choices=list(MODELS))
             p.add_argument("--max-nfev", type=int, default=200)
             p.add_argument("--joint-maxfev", type=int, default=4000)
+        if name == "holdout":
+            p.add_argument("--cases", nargs="+", default=["market"])
+            p.add_argument("--models", nargs="+", default=["heston", "svj", "svj2"], choices=list(MODELS))
+            p.add_argument("--extra-starts", type=int, default=1)
+            p.add_argument("--max-nfev", type=int, default=200)
     args = parser.parse_args()
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    {"validate": cmd_validate, "fit": cmd_fit, "figures": cmd_figures}[args.command](args)
+    {"validate": cmd_validate, "fit": cmd_fit, "figures": cmd_figures, "holdout": cmd_holdout}[args.command](args)
 
 
 if __name__ == "__main__":

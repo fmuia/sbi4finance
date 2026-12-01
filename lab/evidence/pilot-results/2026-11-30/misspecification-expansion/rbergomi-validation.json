@@ -1,0 +1,70 @@
+{
+ "settings": {
+  "paths": 32768,
+  "steps_per_maturity": 200,
+  "seed": 291140
+ },
+ "volterra_variance_ratio": [
+  {
+   "hurst": 0.05,
+   "var_ratio_min": 0.9969846762811685,
+   "var_ratio_max": 1.0083504399194545
+  },
+  {
+   "hurst": 0.1,
+   "var_ratio_min": 0.9978959645693025,
+   "var_ratio_max": 1.0055793372821054
+  },
+  {
+   "hurst": 0.3,
+   "var_ratio_min": 0.9997799086465553,
+   "var_ratio_max": 1.0016776394250453
+  },
+  {
+   "hurst": 0.5,
+   "var_ratio_min": 0.9993982194886987,
+   "var_ratio_max": 1.0007877567554706
+  }
+ ],
+ "eta_zero_max_error_half_spreads": {
+  "black-scholes": 2.9058355721645057e-10,
+  "fourier": 3.0537705697497693e-09
+ },
+ "martingale_max_abs_log_mean_before_correction": 8.558064488466602e-05,
+ "routes_max_difference_half_spreads": 0.02067334408626684,
+ "routes_with_control_variates_max_difference_half_spreads": 1.7825943735264547,
+ "monte_carlo_standard_error_half_spreads": {
+  "max": 1.2649553407136565,
+  "median": 0.30806661614416625
+ },
+ "steps_change_vs_200": {
+  "100": {
+   "max_abs_change_half_spreads": 4.289566370079839,
+   "max_abs_change_over_se_of_difference": 15.212666875223459
+  },
+  "400": {
+   "max_abs_change_half_spreads": 3.326072010480841,
+   "max_abs_change_over_se_of_difference": 6.037235424400647
+  }
+ },
+ "jumps_vs_tutorial_max_difference_half_spreads": {
+  "puts": 0.13685030813206628,
+  "calls": 0.4701291544322338
+ },
+ "jumps_vs_integration_max_difference_half_spreads": {
+  "puts": 0.3397161364518146,
+  "calls": 0.009611630536203133
+ },
+ "versions": {
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}

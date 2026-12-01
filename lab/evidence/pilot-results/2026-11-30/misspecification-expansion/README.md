@@ -48,7 +48,7 @@ The fitted parameters, the residuals and every start are in [`fits.json`](fits.j
 
 - There is one market observation, and the fits are point estimates without posteriors. The jump parameters are weakly identified: the first fit ran into a bound, and the control fit sits on another.
 - `fits.json` also records joint maximum-likelihood fits of each model with the GP discrepancy. For Heston the joint fit reproduces the discrepancy record's gain (80.1 against 78.8). For rough Heston (−65.8) and for jumps (−71.0) the Powell search stopped at its budget of 4,000 evaluations, and the jump fit drove $c$ to 0.012. These two numbers are lower bounds on the joint maxima, not results.
-- The plan named rough Bergomi. Rough Heston was fitted instead, because its semi-closed form makes least squares cheap; a rough Bergomi fit by simulation remains open.
+- The plan named rough Bergomi. It was fitted by simulation on 1 December; see the update below.
 
 ## Reproduction
 
@@ -62,10 +62,61 @@ $S fit --evidence $E --ablation-payload <ablation payload>       # about 25 minu
 $S figures --evidence $E
 ```
 
+## Update, 1 December 2026: rough Bergomi, a second variance factor and held-out maturities
+
+Three further candidates were fitted the same way, and the cheap ones were compared out of sample.
+
+- **Rough Bergomi** (Bayer, Friz and Gatheral, 2016): $v_t = \xi_0(t) \exp(\eta Y_t - \eta^2 \operatorname{Var} Y_t / 2)$ with $Y$ a Volterra process of Hurst exponent $H$, correlation $\rho$ with the price, and a forward-variance curve $\xi_0$ that is either flat or piecewise constant between the seven maturities. Also with Kou jumps. The pricer is in [`scripts/misspecification_rbergomi.py`](../../../../scripts/misspecification_rbergomi.py): the hybrid scheme of Bennedsen, Lunde and Pakkanen (2017) on 200 steps per maturity, conditional Monte Carlo given the variance driver (Romano and Touzi, 1997), the timer-option control variate of McCrickerd and Pakkanen (2018), and scrambled Sobol points with a principal-component path construction (16,384 points and their antithetic pairs). With jumps, the path average of the conditional characteristic function is inverted with the Lewis formula. Fits use fixed random numbers. **The diagnostics below come from an independent check pricing** with other random numbers, 400 steps and twice the paths.
+- **Two-factor Heston with Kou jumps** (Christoffersen, Heston and Jacobs, 2009): two independent Heston variance factors, so the characteristic function is the product of two of the tutorial's Heston functions and one jump factor. With an empty second factor it reproduces the tutorial's one-factor pricer within 0.004 half-spreads.
+- **Leave one maturity out**: Heston, Heston with jumps and the two-factor model were refitted to six maturities and priced on the seventh, for each of the seven maturities ([`holdout.json`](holdout.json)). Rough Bergomi was left out because each of its fits takes 5 to 15 minutes.
+
+**Rough Bergomi pricer checks** ([`rbergomi-validation.json`](rbergomi-validation.json)). The variance of the simulated $Y_T$ is within 0.9% of $T^{2H}$ at every maturity for $H$ from 0.05 to 0.5. With $\eta = 0$ the pricer reproduces Black–Scholes to $3 \times 10^{-9}$ half-spreads, and the two pricing routes agree within 0.021 half-spreads on the same paths. At $H = 0.1$, $\eta = 1.9$ and $\rho = -0.9$ the standard error of the fitting pricer is 0.31 half-spreads at the median and 1.26 at most. Prices with 100 or 400 steps differ from 200 steps by up to 4.3 and 3.3 half-spreads on single quotes, more than the random error explains, so discretization adds errors of a few half-spreads on single quotes. The jump factor agrees with the tutorial pricer within 0.14 half-spreads on puts and with a numerical-integration reference within 0.01 on calls. The fitted residuals therefore carry an error of about half a half-spread at the median and a few half-spreads on single quotes: the fit and check pricings of the same parameters differ by 0.4 to 1.6 half-spreads at the median.
+
+### Results
+
+| Model | Parameters | RMS misfit (half-spreads) | Lag-1 | Energy in the noise directions | Residual GP gain ($a$, $\omega$, $c$) | Control RMS |
+| --- | --- | --- | --- | --- | --- | --- |
+| Heston | 5 | 13.37 | 0.55 | 1.5% | 42.2 (117 bp, 0.88, 2.73) | 0.85 |
+| rough Heston | 6 | 12.50 | 0.51 | 1.8% | 52.6 (149 bp, 0.95, 2.23) | 0.85 |
+| rough Bergomi, flat $\xi_0$ | 4 | 27.85 | 0.54 | 0.6% | 101.4 (206 bp, 0.43, 0.82) | — |
+| rough Bergomi, $\xi_0$ curve | 10 | 9.84 | 0.60 | 2.6% | 36.5 (123 bp, 0.35, 0.97) | 11.79 |
+| Heston + jumps | 9 | 5.62 | 0.43 | 7.1% | 29.5 (27 bp, 0.04, 1.35) | 0.83 |
+| two-factor Heston + jumps | 14 | 3.60 | 0.22 | 24.4% | 13.0 (31 bp, 0.37, 0.89) | 0.79 |
+| rough Bergomi + jumps | 14 | 3.77 | 0.36 | 5.1% | 12.6 (28 bp, 0.00, 1.56) | — |
+
+Simulated holdouts under i.i.d. noise have lag-1 correlations of at most 0.27 and 28% to 79% of their energy in the noise directions.
+
+1. **Rough Bergomi alone does not remove the misfit.** With a forward-variance curve it reaches 9.8 half-spreads ($H = 0.13$, $\eta = 2.4$, $\rho = -0.78$); with a flat curve, 27.9 with $\rho$ at its bound. Its residual keeps the smile shape at the short maturities: both wings are priced too low. It also misses the Heston control by 11.8, so it is an alternative to Heston rather than an expansion of it.
+2. **Jumps are the ingredient that matters.** Each model with jumps beats each model without them. Adding a second variance factor or rough volatility to the jump model lowers the misfit further, from 5.6 to 3.6 and 3.8 half-spreads; the difference between those two is within the rough Bergomi pricing error.
+3. **The two-factor model with jumps leaves the least structure.** Its lag-1 correlation (0.22) is in the range of i.i.d. noise, and 24% of its residual energy lies in the noise directions. The residual GP fit splits the rest into a 31 bp discrepancy, mostly specific to each maturity, and quote noise with $c = 0.89$. Its parameters are weakly identified: three starts end at different parameters with RMS 3.60 to 3.67, one with frequent small downward jumps and one with rare crashes.
+4. **The ranking holds out of sample, but the errors double.** Pooled over the seven held-out maturities the RMS error is 16.9 half-spreads for Heston, 10.2 for Heston with jumps and 7.6 for the two-factor model. The errors are largest when the shortest (15.4 to 22.2) or the longest maturity (8.0 to 23.2) is held out, where the fit must extrapolate. Interior maturities are priced within 1.1 to 6.0 half-spreads by the two-factor model.
+
+![Residuals by model](expansion-figures/spx-residuals-rbergomi.png)
+
+![Misfit and structure for all models](expansion-figures/expansion-summary-all.png)
+
+![Held-out maturities](expansion-figures/holdout-by-maturity.png)
+
+Reproduction, from `lab/` as above:
+
+```sh
+R="pixi run --locked -e core-reference python scripts/misspecification_rbergomi.py"
+$R validate --evidence $E
+$R fit --evidence $E --cases market --models rbergomi-flat rbergomi --starts 3                     # about 15 minutes
+$R fit --evidence $E --cases market --models rbergomi-jumps --starts 1 --max-nfev 80               # about 16 minutes
+$R fit --evidence $E --cases synthetic-market-like --models rbergomi --starts 1 --output rbergomi-fits-control.json
+$S fit --evidence $E --models svj2
+$S holdout --evidence $E                                                                          # about 6 minutes
+$S figures --evidence $E && $R figures --evidence $E
+```
+
 ## Contents
 
 | Path | Content |
 | --- | --- |
 | `validation.json` | Rough Heston pricer against the notebook's Heston pricer at $H = 1/2$, and step convergence at $H = 0.1$ |
-| `fits.json` | Bounds, starts, fitted parameters, residuals, diagnostics and likelihoods for each case and model |
-| `expansion-figures/` | The two figures on this page |
+| `fits.json` | Bounds, starts, fitted parameters, residuals, diagnostics and likelihoods for Heston, rough Heston, Heston with jumps and the two-factor model with jumps |
+| `rbergomi-validation.json` | Checks of the rough Bergomi pricer |
+| `rbergomi-fits.json`, `rbergomi-fits-control.json` | Rough Bergomi fits on SPX and on the control, with the check pricing's residuals and standard errors |
+| `holdout.json` | Leave-one-maturity-out fits and held-out residuals |
+| `expansion-figures/` | The figures on this page |

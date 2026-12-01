@@ -108,13 +108,15 @@ Weighted least-squares fits to the SPX quotes, with the structure left in each r
 2. Heston with Kou jumps reduces it to 5.6, with rare large downward jumps (0.029 a year, mean log size 0.85). The shared curve disappears; a smaller, maturity-specific residual remains (GP amplitude 27 basis points, lag-1 correlation 0.43).
 3. On the synthetic control both expansions return Heston ($H = 0.499$; tiny jumps).
 4. The GP discrepancy on Heston still fits SPX better than jumps alone: a log-likelihood gain of 80 with three extra parameters, against 54.6 with four.
+5. Update, 1 December. Rough Bergomi with a forward-variance curve reaches 9.8 half-spreads and keeps the smile-shaped residual at short maturities; it also misses the Heston control by 11.8. With jumps, rough Bergomi reaches 3.8 and a two-factor Heston reaches 3.6, whose residual is close to i.i.d. noise (lag-1 0.22) and splits into a 31 bp discrepancy and quote noise with $c = 0.89$.
+6. Leaving one maturity out keeps the ranking (pooled RMS 16.9 Heston, 10.2 with jumps, 7.6 two-factor with jumps), with the largest errors at the shortest and longest maturities.
 
 ## Next steps
 
-1. **Amortize the expanded model.** Train the network on Heston with jumps plus a small discrepancy term, and compare it with PyMC on SPX. The expansion shows that this is where most of the misfit lives.
+1. **Amortize the expanded model.** Train the network on two-factor Heston with jumps plus a small discrepancy term (amplitude of tens of basis points), and compare it with PyMC on SPX. Its parameters are weakly identified, so judge it by predicted prices and held-out maturities.
 2. **Small-amplitude resolution.** Give the D2 network more training data where $a$ is small, or train in two stages, so that data with little discrepancy keep the i.i.d. precision.
 3. **Converged references.** Use a gradient-based sampler with a differentiable pricer for the nine- and thirteen-parameter models; DEMetropolisZ needs 25 to 30 minutes per run and still misses the gates on SPX.
 4. **Discrepancy family.** The $\ell$ gap is specific to SPX. Try a kernel with a heavier tail in $z$, or a shared low-order polynomial plus the GP, and check the predictive p-values.
 5. **Notebook check.** Report the least-squares checks ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
 6. **More market days.** One SPX observation carries every market conclusion; repeat the checks on other dates.
-7. **Rough Bergomi.** Fit by simulation for completeness; rough Heston gained little.
+7. **Rough Bergomi.** Done on 1 December: without jumps it does not remove the misfit; with jumps it matches the two-factor model.
