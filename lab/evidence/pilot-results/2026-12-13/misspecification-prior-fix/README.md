@@ -63,8 +63,10 @@ definition of `misspecification_expansion.py` (mean over maturities of the corre
 
 - **Calibrated on simulations, again.** On 300 held-out simulations, 90% intervals cover 88% to 94% of the true values;
   the largest coverage error at any level is 0.10.
-- **Worse on SPX than with the wide prior.** The median log-likelihood of its draws is about -13,000 (95th percentile
-  -2,800), against -65 to -75 for the NUTS modes. Its posterior-mean model prices miss by 11.6 half-spreads.
+- **Worse on SPX than with the wide prior.** Over all 2,000 stored draws, the median log-likelihood is about -12,000
+  (5th to 95th percentile: -47,000 to -3,200), against -65 to -75 for the chains of the two NUTS modes. The network
+  trained with the wide prior gives about -3,000 (`network-resolution.json`). Its posterior-mean model prices miss by
+  11.6 half-spreads.
 - **It fails on its own simulations too** (`runs/twofactor-informative/resolution.json`, 15 test simulations per
   group; an exact posterior gives a gap of about -9):
 
@@ -77,6 +79,8 @@ definition of `misspecification_expansion.py` (mean over maturities of the corre
   Narrowing the noise prior made every simulated surface informative, and the network resolves none of them. Its
   marginal intervals have the right coverage, but its joint draws fall off the thin ridges on which the exact posterior
   concentrates. Marginal coverage cannot detect this; the log-likelihood of the draws can.
+
+![Network draws against NUTS on SPX and against the truth on simulations](prior-fix-figures/network-resolution.png)
 
 ### What follows
 
@@ -91,6 +95,8 @@ definition of `misspecification_expansion.py` (mean over maturities of the corre
 
 - `nuts-starts-market.json`, `nuts-starts-market-cap25.json`: starting points of the NUTS chains.
 - `runs/twofactor-informative/`: training, evaluation, draws (network draws thinned to every second of 4,000) and the resolution check of the network.
+- `network-resolution.json`: SPX log-likelihoods of all stored network and NUTS draws, for both priors, and the
+  resolution gaps behind the figure.
 - `prior-fix-figures/` and `twofactor-figures/`: the figures above.
 - The NUTS references are in `../misspecification-nuts/references/twofactor-informative-market/` and
   `twofactor-cap25-market/`; the maximum-likelihood fits are in `../misspecification-kernels/kernels-market.json`.
@@ -113,4 +119,5 @@ python scripts/misspecification_twofactor.py compare --prior informative --tag=-
 python scripts/misspecification_twofactor.py resolution --prior informative --tag=-informative --evidence $E
 python scripts/misspecification_twofactor.py figures --prior informative --tag=-informative --evidence $E
 python scripts/misspecification_twofactor.py prior-figure
+python scripts/misspecification_twofactor.py resolution-figure
 ```

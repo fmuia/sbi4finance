@@ -551,10 +551,87 @@ def cmd_prior_figure(args):
     for r in summary:
         print(r["label"].replace("\n", " "), round(r["rms"], 2), round(r["lag1"], 2), r.get("a_bp"), r.get("omega"))
 
+
+def cmd_resolution_figure(args):
+    """Both networks against the exact posterior. Left: the SPX log-likelihood of every stored network draw, next to that
+    of the NUTS draws. Right: on held-out simulations, the median log-likelihood of the network draws minus the
+    log-likelihood at the true parameters, by quote-noise level; an exact posterior with 18 parameters gives about -9."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import jax
+    nuts.enable_x64()
+    root = nuts.ROOT / "2026-12-13"
+    priors = {"wide": {"run": root / "misspecification-twofactor" / "runs" / "twofactor", "reference": "twofactor-market",
+                       "label": "cap 300 bp, c up to 30", "nuts": "#9dc3e6", "net": "#f4b183"},
+              "informative": {"run": root / "misspecification-prior-fix" / "runs" / "twofactor-informative",
+                              "reference": "twofactor-informative-market", "label": "cap 50 bp, c up to 3",
+                              "nuts": "#1f4e79", "net": "#c55a11"}}
+    loglik = jax.jit(jax.vmap(nuts.make_loglik("twofactor", base.panel_observations()["market"])[0]))
+
+    def evaluate(x):
+        return np.concatenate([np.asarray(loglik(jax.numpy.asarray(x[i:i + 50]))) for i in range(0, len(x), 50)])
+
+    boxes, summary = [], {"format": "misspecification_twofactor_network_resolution_v1", "spx": {}, "simulations": {}}
+    for prior, spec in priors.items():
+        exact = np.load(root / "misspecification-nuts" / "references" / spec["reference"] / "display-draws.npz")["parameters"]
+        neural = np.load(spec["run"] / "draws-best.npz")["market"]
+        for kind, x, color in (("NUTS", exact.reshape(-1, 18), spec["nuts"]), ("network", neural, spec["net"])):
+            ll = evaluate(x)
+            boxes.append({"label": f"{kind}\n{spec['label']}", "values": ll, "color": color})
+            summary["spx"][f"{prior}/{kind}"] = {"draws": int(len(ll)), "quantiles_05_25_50_75_95":
+                                                 np.quantile(ll, [.05, .25, .5, .75, .95]).tolist()}
+            print(prior, kind, len(ll), np.round(np.quantile(ll, [.05, .5, .95]), 1).tolist(), flush=True)
+        groups = json.loads((spec["run"] / "resolution.json").read_text())["groups"]
+        summary["simulations"][prior] = {k: {"median_gap": v["median_gap"], "gaps": v["gaps"]} for k, v in groups.items()}
+    fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8), gridspec_kw={"width_ratios": [1, 1.25]})
+    ax = axes[0]
+    parts = ax.boxplot([b["values"] for b in boxes], whis=(5, 95), showfliers=False, patch_artist=True, widths=.55,
+                       medianprops={"color": "k"})
+    for patch, b in zip(parts["boxes"], boxes):
+        patch.set_facecolor(b["color"])
+    for i, b in enumerate(boxes):
+        median = float(np.median(b["values"]))
+        ax.text(i + 1.32, median, f"{median:,.0f}", va="center", fontsize=7)
+    ax.set_yscale("symlog", linthresh=10)
+    ax.set_xticks(np.arange(1, len(boxes) + 1), [b["label"] for b in boxes], fontsize=7)
+    ax.set_ylabel("log-likelihood of the draws on SPX (higher is better)", fontsize=8)
+    ax.set_title("SPX: network and NUTS draws (boxes 25-75%, whiskers 5-95%)", fontsize=10)
+    ax = axes[1]
+    rng = np.random.default_rng(SEED)
+    ticks, labels = [], []
+    for block, (prior, spec) in enumerate(priors.items()):
+        start = 3.6 * block
+        for k, (group, v) in enumerate(summary["simulations"][prior].items()):
+            gaps = np.asarray(v["gaps"])
+            ax.scatter(start + k + rng.uniform(-.15, .15, len(gaps)), gaps, s=14, color=spec["net"], edgecolor="none")
+            ax.plot([start + k - .25, start + k + .25], [v["median_gap"]] * 2, color="k", lw=1.5)
+            ax.text(start + k + .28, v["median_gap"], f"{v['median_gap']:,.0f}", va="center", fontsize=7)
+            ticks.append(start + k)
+            labels.append(group.replace("<=", "≤").replace(">=", "≥"))
+        ax.text(start + 1, .97, f"network, {spec['label']}", transform=ax.get_xaxis_transform(), ha="center",
+                va="top", fontsize=8)
+    ax.axhline(-9, color="#548235", ls="--", lw=1, label="exact posterior: about -9")
+    ax.set_yscale("symlog", linthresh=1)
+    ax.set_ylim(-2e5, -1)
+    ax.set_xticks(ticks, labels, fontsize=7)
+    ax.set_xlabel("quote-noise level c of the test simulation", fontsize=8)
+    ax.set_ylabel("median log-likelihood of draws minus\nlog-likelihood at the truth", fontsize=8)
+    ax.set_title("Held-out simulations (15 per noise level)", fontsize=10)
+    ax.legend(fontsize=7, frameon=False, loc="lower right")
+    fig.tight_layout()
+    out = root / "misspecification-prior-fix"
+    (out / "prior-fix-figures").mkdir(parents=True, exist_ok=True)
+    fig.savefig(out / "prior-fix-figures" / "network-resolution.png", dpi=130)
+    plt.close(fig)
+    base.write_json(out / "network-resolution.json", summary)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("bank", "train", "evaluate", "starts", "figures", "compare", "resolution", "prior-figure"):
+    for name in ("bank", "train", "evaluate", "starts", "figures", "compare", "resolution", "prior-figure",
+                 "resolution-figure"):
         p = sub.add_parser(name)
         p.add_argument("--evidence", default=str(EVIDENCE))
         p.add_argument("--payload", default=str(PAYLOAD))
@@ -586,7 +663,8 @@ def main():
     args = parser.parse_args()
     configure(args.prior)
     {"bank": cmd_bank, "train": cmd_train, "evaluate": cmd_evaluate, "starts": cmd_starts, "figures": cmd_figures,
-     "compare": cmd_compare, "resolution": cmd_resolution, "prior-figure": cmd_prior_figure}[args.command](args)
+     "compare": cmd_compare, "resolution": cmd_resolution, "prior-figure": cmd_prior_figure,
+     "resolution-figure": cmd_resolution_figure}[args.command](args)
 
 
 if __name__ == "__main__":

@@ -63,8 +63,10 @@ its posterior standard deviation is 0.19 of the prior's. `kappa_1` and `a` come 
 
 **The network against NUTS.**
 
-- **The network's draws are implausible under the model.** On SPX their median log-likelihood is -2,500, with a 95th
-  percentile of -450. The NUTS draws have -42.
+- **The network's draws are implausible under the model.** On SPX their median log-likelihood is about -3,000 (5th to
+  95th percentile: -15,700 to -390). The NUTS draws have -44 (-54 to -38). These values use all 2,000 stored network
+  draws (`../misspecification-prior-fix/network-resolution.json`); the first version of this record used 300 of the
+  original 4,000 draws and gave a median of -2,500.
 - **The network sits in another region.** It puts `a` at 33 bp, `c` at 0.36 and the jumps at 0.17 a year with a mean
   downward size of 19%. Its medians lie up to 68 NUTS standard deviations away (for `omega`, which NUTS pins near 1),
   and its intervals are up to 70 times as wide.
