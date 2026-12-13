@@ -436,26 +436,38 @@ def holdout_figure(out):
     out = Path(out)
     results = json.loads((out / "holdout.json").read_text())
     fits = json.loads((out / "fits.json").read_text())["fits"]
-    market = results["models"]["market"]
+    market = dict(results["models"]["market"])
     models = [m for m in ("heston", "svj", "svj2") if m in market]
     maturities = np.asarray(results["maturities"], float)
-    colors = {"heston": "#b0b0b0", "svj": "#6baed6", "svj2": "#1f4e79"}
+    colors = {"heston": "#b0b0b0", "svj": "#6baed6", "svj2": "#1f4e79", "rbergomi-jumps": "#c55a11"}
+    labels = {m: MODELS[m]["label"] for m in models}
+    counts = {m: len(MODELS[m]["names"]) for m in models}
+    in_sample = {m: fits["market"][m]["rms_half_spreads"] for m in models}
+    rough = out / "rbergomi-holdout.json"   # written by misspecification_rbergomi.py holdout
+    if rough.exists():
+        rb = json.loads(rough.read_text())
+        if len(rb["folds"]) == len(maturities):
+            market["rbergomi-jumps"] = {"folds": [rb["folds"][str(k)] for k in range(len(maturities))],
+                                        "pooled_heldout_rms_half_spreads": rb["pooled_heldout_rms_half_spreads"]}
+            models.append("rbergomi-jumps")
+            labels["rbergomi-jumps"] = "rough Bergomi + jumps"
+            counts["rbergomi-jumps"] = len(rb["folds"]["0"]["params"])
+            in_sample["rbergomi-jumps"] = json.loads((out / "rbergomi-fits.json").read_text())["fits"]["market"]["rbergomi-jumps"]["rms_half_spreads"]
     fig, axes = plt.subplots(1, 2, figsize=(13, 4.2), gridspec_kw={"width_ratios": [2.2, 1]})
     width = .8 / len(models)
     for j, model in enumerate(models):
         held = [f["heldout_rms_half_spreads"] for f in market[model]["folds"]]
         axes[0].bar(np.arange(len(maturities)) + (j - (len(models) - 1) / 2) * width, held, width, color=colors[model],
-                    label=MODELS[model]["label"])
+                    label=labels[model])
     axes[0].set_xticks(np.arange(len(maturities)), [f"{t:.3f}" for t in maturities])
     axes[0].set(xlabel="held-out maturity (years)", ylabel="RMS error on the held-out quotes (half-spreads)",
                 title="Leave one maturity out: fit on six maturities, price the seventh")
-    axes[0].legend(fontsize=8)
+    axes[0].legend(fontsize=8, ncol=2, loc="upper center")
     x = np.arange(len(models))
-    axes[1].bar(x - .2, [fits["market"][m]["rms_half_spreads"] for m in models], .4, color="#b0b0b0", label="in sample (all quotes)")
+    axes[1].bar(x - .2, [in_sample[m] for m in models], .4, color="#b0b0b0", label="in sample (all quotes)")
     axes[1].bar(x + .2, [market[m]["pooled_heldout_rms_half_spreads"] for m in models], .4, color="#1f4e79",
                 label="held out, pooled over the seven folds")
-    axes[1].set_xticks(x, [MODELS[m]["label"].replace(" + ", "\n+ ") + f"\n({len(MODELS[m]['names'])} parameters)"
-                           for m in models], fontsize=8)
+    axes[1].set_xticks(x, [labels[m].replace(" + ", "\n+ ") + f"\n({counts[m]} parameters)" for m in models], fontsize=7)
     axes[1].set(ylabel="RMS error (half-spreads)", title="In sample against held out")
     axes[1].legend(fontsize=8)
     fig.tight_layout()

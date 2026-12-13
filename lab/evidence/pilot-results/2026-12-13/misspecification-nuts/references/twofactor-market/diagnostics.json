@@ -1,0 +1,105 @@
+{
+ "r_hat_max": 1.5383641541646116,
+ "ess_bulk_min": 7.1786785313824995,
+ "ess_tail_min": 10.681003549730915,
+ "divergences": 23,
+ "mean_acceptance": 0.872899921403517,
+ "mean_tree_depth": 5.8675,
+ "max_tree_depth_hits": 0,
+ "mean_steps_per_draw": 63.01175,
+ "per_parameter": {
+  "log_initial_variance": {
+   "r_hat": 1.3761372757385728,
+   "ess_bulk": 9.005219449910795,
+   "ess_tail": 18.605034041938392
+  },
+  "log_kappa": {
+   "r_hat": 1.5300880415184268,
+   "ess_bulk": 7.17881242555806,
+   "ess_tail": 11.07344913742552
+  },
+  "log_theta": {
+   "r_hat": 1.5383641541646116,
+   "ess_bulk": 7.213994229986681,
+   "ess_tail": 11.118347459805085
+  },
+  "log_vol_of_vol": {
+   "r_hat": 1.530096728453533,
+   "ess_bulk": 7.204283143957494,
+   "ess_tail": 10.873577028332914
+  },
+  "rho": {
+   "r_hat": 1.168714282989391,
+   "ess_bulk": 16.949222983615215,
+   "ess_tail": 85.00355708329879
+  },
+  "log_initial_variance_2": {
+   "r_hat": 1.4190072153288564,
+   "ess_bulk": 8.296999232149904,
+   "ess_tail": 11.719502779315956
+  },
+  "kappa_ratio": {
+   "r_hat": 1.364588931314326,
+   "ess_bulk": 9.035964369600357,
+   "ess_tail": 10.845220465575473
+  },
+  "log_theta_2": {
+   "r_hat": 1.053287426169517,
+   "ess_bulk": 58.674649066878004,
+   "ess_tail": 125.6765607223863
+  },
+  "log_vol_of_vol_2": {
+   "r_hat": 1.5316438187501984,
+   "ess_bulk": 7.1786785313824995,
+   "ess_tail": 10.681003549730915
+  },
+  "rho_2": {
+   "r_hat": 1.4946954963876673,
+   "ess_bulk": 7.458072299005728,
+   "ess_tail": 11.98757536313276
+  },
+  "log_jump_intensity": {
+   "r_hat": 1.0084109041327178,
+   "ess_bulk": 813.0000337843517,
+   "ess_tail": 1011.9655797634725
+  },
+  "jump_up_probability": {
+   "r_hat": 1.1291301203347057,
+   "ess_bulk": 21.27131213789881,
+   "ess_tail": 45.17818226345522
+  },
+  "log_mean_up_jump": {
+   "r_hat": 1.0549839387021964,
+   "ess_bulk": 534.7511444768123,
+   "ess_tail": 529.9089987922263
+  },
+  "log_mean_down_jump": {
+   "r_hat": 1.002507055571601,
+   "ess_bulk": 1662.5661020654227,
+   "ess_tail": 1757.6034027341443
+  },
+  "log_c": {
+   "r_hat": 1.2772138053590218,
+   "ess_bulk": 10.918643614159182,
+   "ess_tail": 19.763492910758764
+  },
+  "log_a": {
+   "r_hat": 1.012353186265822,
+   "ess_bulk": 760.1856658959235,
+   "ess_tail": 1244.3972676939038
+  },
+  "log_ell": {
+   "r_hat": 1.371255937906843,
+   "ess_bulk": 9.029061433945737,
+   "ess_tail": 19.71768173922474
+  },
+  "omega": {
+   "r_hat": 1.2434511409565236,
+   "ess_bulk": 12.033663661385944,
+   "ess_tail": 18.617754993429443
+  }
+ },
+ "passed": false,
+ "divergence_free": false,
+ "gate_rule": "rank-normalized split R-hat <= 1.01 and bulk and tail ESS >= 400 for every parameter (the repository protocol); divergences are recorded separately"
+}

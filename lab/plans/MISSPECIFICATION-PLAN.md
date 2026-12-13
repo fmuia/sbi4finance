@@ -111,12 +111,22 @@ Weighted least-squares fits to the SPX quotes, with the structure left in each r
 5. Update, 1 December. Rough Bergomi with a forward-variance curve reaches 9.8 half-spreads and keeps the smile-shaped residual at short maturities; it also misses the Heston control by 11.8. With jumps, rough Bergomi reaches 3.8 and a two-factor Heston reaches 3.6, whose residual is close to i.i.d. noise (lag-1 0.22) and splits into a 31 bp discrepancy and quote noise with $c = 0.89$.
 6. Leaving one maturity out keeps the ranking (pooled RMS 16.9 Heston, 10.2 with jumps, 7.6 two-factor with jumps), with the largest errors at the shortest and longest maturities.
 
+## Converged references, kernels and the expanded model (13 December)
+
+Evidence: `evidence/pilot-results/2026-12-13/` (`misspecification-nuts/`, `misspecification-kernels/`,
+`misspecification-twofactor/`) and the rough Bergomi update in `2026-11-30/misspecification-expansion/`.
+
+1. **NUTS references.** JAX pricers (Lewis formula, cutoff $240/\sqrt{T}$) match the notebook pricer within $4 \times 10^{-6}$ half-spreads in the posterior regions. PyMC NUTS with JAX gradients passes the gates for D1 on SPX ($\hat R = 1.008$), for both controls, and for D2 on SPX with 8 chains and target acceptance 0.95 ($\hat R = 1.005$). The DEMetropolisZ references agree in the bulk (medians within 0.2 NUTS standard deviations). D2 on SPX has a thin tail at long length scales ($\ell \approx 1$, below 4% of the mass) that DEMetropolisZ never visited; the full-scale networks put 64% of their draws there, and their $\log \ell$ medians are 3.6 to 5.3 standard deviations off.
+2. **Kernels.** Matérn 3/2 beats the squared exponential on joint likelihood, leave-one-quote-out and leave-one-maturity-out density, for Heston and for the two-factor model. At the joint optimum the amplitude is 170 to 600 bp and the model part alone misses by 42 to 100 half-spreads: discrepancy and model are confounded.
+3. **Amortized expanded model.** A FlowMatching network for two-factor Heston with jumps and a discrepancy capped at 300 bp (18 parameters, log-scale prior, 300,000 simulations) is calibrated on held-out simulations (90% coverage 0.88 to 0.93) but fails on SPX: its draws have log-likelihoods around $-2500$, against $-42$ for NUTS. It fails the same way on simulated data with little noise ($c < 1.2$), so the problem is resolution of informative data, not an out-of-distribution observation. The exact posterior puts $a$ at 238 bp with $\omega = 0.995$, and the model prices alone then miss SPX by 54 half-spreads.
+4. **Rough Bergomi with jumps out of sample.** With the held-out segment of the forward-variance curve tied to its neighbour, the pooled held-out error is 9.1 half-spreads, against 7.6 for the two-factor model. Rough Bergomi is best at the two shortest maturities and worst of the jump models at the longest.
+
 ## Next steps
 
-1. **Amortize the expanded model.** Train the network on two-factor Heston with jumps plus a small discrepancy term (amplitude of tens of basis points), and compare it with PyMC on SPX. Its parameters are weakly identified, so judge it by predicted prices and held-out maturities.
-2. **Small-amplitude resolution.** Give the D2 network more training data where $a$ is small, or train in two stages, so that data with little discrepancy keep the i.i.d. precision.
-3. **Converged references.** Use a gradient-based sampler with a differentiable pricer for the nine- and thirteen-parameter models; DEMetropolisZ needs 25 to 30 minutes per run and still misses the gates on SPX.
-4. **Discrepancy family.** The $\ell$ gap is specific to SPX. Try a kernel with a heavier tail in $z$, or a shared low-order polynomial plus the GP, and check the predictive p-values.
-5. **Notebook check.** Report the least-squares checks ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes.
+1. **Informative discrepancy prior.** Replace the uniform prior on $\log a$ by one that keeps the amplitude at tens of basis points (for example a half-normal with a 30 bp scale), or constrain the discrepancy to be orthogonal to the model's tangent space (Plumlee, 2017). Repeat the NUTS reference for the two-factor model with that prior.
+2. **Resolution of informative data.** The two-factor network fails when the data have little noise, and the D2 network does not reach the narrow posteriors of the small-amplitude region. Narrow the noise prior towards SPX ($c$ in [0.5, 3]), train in rounds near the observation, or use the network only as an MCMC proposal.
+3. **Discrepancy kernel.** Use Matérn 3/2 instead of the squared exponential in the next discrepancy model.
+4. **Two-factor reference.** Its posterior has at least two modes. A reference that passes the gates needs more chains, longer runs or tempering.
+5. **Notebook check.** Report the least-squares checks ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes, and the log-likelihood of the network's draws.
 6. **More market days.** One SPX observation carries every market conclusion; repeat the checks on other dates.
-7. **Rough Bergomi.** Done on 1 December: without jumps it does not remove the misfit; with jumps it matches the two-factor model.
+7. **Done.** Converged NUTS references (13 December); rough Bergomi with and without jumps (1 and 13 December); the amortized expanded model (13 December, fails on SPX for the reasons above).

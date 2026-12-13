@@ -421,6 +421,72 @@ def cmd_fit(args):
     figures(out)
 
 
+def cmd_holdout(args):
+    """Leave one maturity out for one rough Bergomi model, as in misspecification_expansion.py holdout. The forward-
+    variance level of the held-out maturity's own segment is constrained by the remaining quotes only through its sum with
+    the next segment, so it is tied to the next level (to the previous level for the longest maturity). Without the tie,
+    the first fold (shortest maturity held out) missed its quotes by 55 half-spreads."""
+    from scipy.optimize import least_squares
+    b = base.half_spread()
+    out = Path(args.evidence)
+    y = base.panel_observations()["market"]
+    fits = {}
+    for path in sorted(out.glob("rbergomi-fits*.json")):
+        fits.update(json.loads(path.read_text())["fits"].get("market", {}))
+    model = args.model
+    spec = model_spec(model)
+    full = np.array(list(fits[model]["params"].values()))
+    pricer = RoughBergomi(n_paths=args.paths)
+    T = pricer.T
+    last = len(pricer.maturities) - 1
+    path = out / "rbergomi-holdout.json"
+    results = json.loads(path.read_text()) if path.exists() else {"format": "misspecification_rbergomi_holdout_v1", "folds": {}}
+    results["model"], results["settings"] = model, {"paths": 2 * args.paths, "steps_per_maturity": STEPS, "max_nfev": args.max_nfev,
+                                                    "start": "the full-data fit", "forward_variance_tie": "held-out segment tied to the next "
+                                                    "segment (to the previous one for the longest maturity)"}
+    for j, t in enumerate(pricer.maturities):
+        if str(j) in results["folds"]:
+            continue
+        train = T != t
+        tied = model != "rbergomi-flat"
+        xi_index, neighbour = 3 + j, 3 + (j + 1 if j < last else j - 1)   # forward-variance levels start at index 3
+        free = np.ones(len(full), bool)
+        if tied:
+            free[xi_index] = False
+
+        def expand(x):
+            params = full.copy()
+            params[free] = x
+            if tied:
+                params[xi_index] = params[neighbour]
+            return params
+
+        def residual(x):
+            try:
+                r = (y - pricer.prices(expand(x), model)) / b
+            except (ValueError, FloatingPointError, np.linalg.LinAlgError, TypeError):
+                return np.full(int(train.sum()), 1e3)
+            return r[train] if np.all(np.isfinite(r)) else np.full(int(train.sum()), 1e3)
+
+        lower, upper = spec["bounds"][free, 0], spec["bounds"][free, 1]
+        started = time.time()
+        res = least_squares(residual, np.clip(full[free], lower + 1e-6, upper - 1e-6), bounds=(lower, upper),
+                            x_scale=upper - lower, max_nfev=args.max_nfev)
+        params = expand(res.x)
+        held = ((y - pricer.prices(params, model)) / b)[~train]
+        results["folds"][str(j)] = {"maturity": float(t), "train_rms_half_spreads": float(np.sqrt(np.mean(res.fun ** 2))),
+                                    "heldout_rms_half_spreads": float(np.sqrt(np.mean(held ** 2))), "heldout_residual": held,
+                                    "params": dict(zip(spec["names"], params.tolist())), "tied_level": bool(tied),
+                                    "tied_to": spec["names"][neighbour] if tied else None,
+                                    "seconds": time.time() - started}
+        print(model, f"T={t:.3f}", "train", round(results["folds"][str(j)]["train_rms_half_spreads"], 2), "held out",
+              round(results["folds"][str(j)]["heldout_rms_half_spreads"], 2), f"({time.time() - started:.0f}s)", flush=True)
+        if len(results["folds"]) == len(pricer.maturities):
+            pooled = np.concatenate([np.asarray(results["folds"][str(k)]["heldout_residual"]) for k in range(len(pricer.maturities))])
+            results["pooled_heldout_rms_half_spreads"] = float(np.sqrt(np.mean(pooled ** 2)))
+        base.write_json(path, results)
+
+
 def figures(out):
     import matplotlib
     matplotlib.use("Agg")
@@ -499,7 +565,7 @@ def figures(out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("validate", "fit", "figures"):
+    for name in ("validate", "fit", "figures", "holdout"):
         p = sub.add_parser(name)
         p.add_argument("--evidence", required=True)
         p.add_argument("--ablation-payload", default="/home/claude/payloads/misspec-2026-11-29")
@@ -510,9 +576,13 @@ def main():
             p.add_argument("--starts", type=int, default=3)
             p.add_argument("--max-nfev", type=int, default=100)
             p.add_argument("--output", default="rbergomi-fits.json")
+        if name == "holdout":
+            p.add_argument("--model", default="rbergomi-jumps", choices=["rbergomi-flat", "rbergomi", "rbergomi-jumps"])
+            p.add_argument("--max-nfev", type=int, default=20)
+            p.add_argument("--paths", type=int, default=2 ** 13, help="Sobol base points per randomization block")
     args = parser.parse_args()
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    {"validate": cmd_validate, "fit": cmd_fit, "figures": lambda a: figures(a.evidence)}[args.command](args)
+    {"validate": cmd_validate, "fit": cmd_fit, "figures": lambda a: figures(a.evidence), "holdout": cmd_holdout}[args.command](args)
 
 
 if __name__ == "__main__":

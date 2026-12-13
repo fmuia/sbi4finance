@@ -68,7 +68,7 @@ Three further candidates were fitted the same way, and the cheap ones were compa
 
 - **Rough Bergomi** (Bayer, Friz and Gatheral, 2016): $v_t = \xi_0(t) \exp(\eta Y_t - \eta^2 \operatorname{Var} Y_t / 2)$ with $Y$ a Volterra process of Hurst exponent $H$, correlation $\rho$ with the price, and a forward-variance curve $\xi_0$ that is either flat or piecewise constant between the seven maturities. Also with Kou jumps. The pricer is in [`scripts/misspecification_rbergomi.py`](../../../../scripts/misspecification_rbergomi.py): the hybrid scheme of Bennedsen, Lunde and Pakkanen (2017) on 200 steps per maturity, conditional Monte Carlo given the variance driver (Romano and Touzi, 1997), the timer-option control variate of McCrickerd and Pakkanen (2018), and scrambled Sobol points with a principal-component path construction (16,384 points and their antithetic pairs). With jumps, the path average of the conditional characteristic function is inverted with the Lewis formula. Fits use fixed random numbers. **The diagnostics below come from an independent check pricing** with other random numbers, 400 steps and twice the paths.
 - **Two-factor Heston with Kou jumps** (Christoffersen, Heston and Jacobs, 2009): two independent Heston variance factors, so the characteristic function is the product of two of the tutorial's Heston functions and one jump factor. With an empty second factor it reproduces the tutorial's one-factor pricer within 0.004 half-spreads.
-- **Leave one maturity out**: Heston, Heston with jumps and the two-factor model were refitted to six maturities and priced on the seventh, for each of the seven maturities ([`holdout.json`](holdout.json)). Rough Bergomi was left out because each of its fits takes 5 to 15 minutes.
+- **Leave one maturity out**: Heston, Heston with jumps and the two-factor model were refitted to six maturities and priced on the seventh, for each of the seven maturities ([`holdout.json`](holdout.json)). Rough Bergomi was left out at first because each of its fits takes 5 to 15 minutes; it was added on 13 December (below).
 
 **Rough Bergomi pricer checks** ([`rbergomi-validation.json`](rbergomi-validation.json)). The variance of the simulated $Y_T$ is within 0.9% of $T^{2H}$ at every maturity for $H$ from 0.05 to 0.5. With $\eta = 0$ the pricer reproduces Black–Scholes to $3 \times 10^{-9}$ half-spreads, and the two pricing routes agree within 0.021 half-spreads on the same paths. At $H = 0.1$, $\eta = 1.9$ and $\rho = -0.9$ the standard error of the fitting pricer is 0.31 half-spreads at the median and 1.26 at most. Prices with 100 or 400 steps differ from 200 steps by up to 4.3 and 3.3 half-spreads on single quotes, more than the random error explains, so discretization adds errors of a few half-spreads on single quotes. The jump factor agrees with the tutorial pricer within 0.14 half-spreads on puts and with a numerical-integration reference within 0.01 on calls. The fitted residuals therefore carry an error of about half a half-spread at the median and a few half-spreads on single quotes: the fit and check pricings of the same parameters differ by 0.4 to 1.6 half-spreads at the median.
 
@@ -110,6 +110,44 @@ $S holdout --evidence $E                                                        
 $S figures --evidence $E && $R figures --evidence $E
 ```
 
+## Update, 13 December 2026: rough Bergomi with jumps on held-out maturities
+
+Rough Bergomi with jumps was refitted to six maturities and priced on the seventh, for each maturity
+([`rbergomi-holdout.json`](rbergomi-holdout.json)). Two choices differ from the other models' holdout.
+
+- **The held-out segment of the forward-variance curve is tied to its neighbour.** Without the seventh maturity, the
+  level of its own segment is constrained only through its sum with the next segment. It is set equal to the next level
+  (the previous level for the longest maturity). Without this tie, the first fold missed the shortest maturity by 55
+  half-spreads.
+- **Cheaper fits.** Each fold starts from the full-data fit and stops after 20 least-squares iterations, with half the
+  paths of the full fit (8,192 Sobol points and their antithetic pairs), so its Monte Carlo error is about 1.4 times
+  that of the full fit. The folds took 4 to 13 minutes each.
+
+| Held-out maturity | 0.019 | 0.038 | 0.082 | 0.164 | 0.222 | 0.471 | 0.890 | pooled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Heston | 22.2 | 10.9 | 15.1 | 11.2 | 19.6 | 10.9 | 23.2 | 16.9 |
+| Heston + jumps | 18.3 | 6.4 | 5.9 | 4.1 | 8.6 | 2.4 | 14.6 | 10.2 |
+| two-factor Heston + jumps | 15.4 | 5.9 | 4.3 | 1.1 | 6.0 | 3.8 | 8.0 | 7.6 |
+| rough Bergomi + jumps | 10.7 | 2.3 | 4.4 | 3.5 | 8.1 | 7.5 | 17.4 | 9.1 |
+
+RMS error of the held-out quotes, in half-spreads.
+
+1. **Rough Bergomi with jumps extrapolates best to short maturities.** It misses the shortest maturity by 10.7
+   half-spreads, against 15.4 for the two-factor model, and the second shortest by 2.3 against 5.9.
+2. **It extrapolates worst of the jump models to the longest maturity.** There it misses by 17.4, against 8.0 for the
+   two-factor model.
+3. **Pooled, the two-factor model stays ahead.** The pooled error is 7.6 for the two-factor model and 9.1 for rough
+   Bergomi with jumps, with the same number of parameters. On the interior maturities, neither model is better at every
+   maturity.
+
+The figure [`expansion-figures/holdout-by-maturity.png`](expansion-figures/holdout-by-maturity.png) above now includes
+rough Bergomi with jumps.
+
+```sh
+$R holdout --evidence $E --model rbergomi-jumps        # about 50 minutes; --paths 8192 and --max-nfev 20 are the defaults
+$S figures --evidence $E
+```
+
 ## Contents
 
 | Path | Content |
@@ -119,4 +157,5 @@ $S figures --evidence $E && $R figures --evidence $E
 | `rbergomi-validation.json` | Checks of the rough Bergomi pricer |
 | `rbergomi-fits.json`, `rbergomi-fits-control.json` | Rough Bergomi fits on SPX and on the control, with the check pricing's residuals and standard errors |
 | `holdout.json` | Leave-one-maturity-out fits and held-out residuals |
+| `rbergomi-holdout.json` | The same for rough Bergomi with jumps (13 December) |
 | `expansion-figures/` | The figures on this page |
