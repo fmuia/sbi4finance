@@ -51,6 +51,8 @@ both D1 cases and on D2 with SPX.
 | D2, SPX, 8 chains, target acceptance 0.95 | 1.005 | 1552 / 2083 | 1 | 62 | (same) | |
 | D2, synthetic control | 1.002 | 1999 / 1672 | 1 | 27 | 1.004 | 1065 / 1229 |
 | two-factor + jumps + discrepancy (18 parameters), SPX, dense mass matrix | 1.538 | 7 / 11 | 23 | 41 | — | |
+| the same with the informative prior (a up to 50 bp, c up to 3) | 2.426 | 5 / 11 | 231 | 36 | — | |
+| the same with a up to 25 bp | 1.552 | 7 / 11 | 129 | 42 | — | |
 
 ![D2 on SPX: NUTS, DEMetropolisZ and the network](nuts-figures/marginals-D2-market-mixed.png)
 
@@ -74,7 +76,7 @@ both D1 cases and on D2 with SPX.
 
 The figures `nuts-figures/marginals-<model>-<case>.png` show all nine marginals for every reference.
 
-The two-factor reference is discussed in `../misspecification-twofactor/README.md`. Three of its four chains agree (R-hat 1.011 among them, ESS 211 and 160); the fourth stayed in a minor mode with a lower likelihood.
+The two-factor references are discussed in `../misspecification-twofactor/README.md` and, for the informative priors, in `../misspecification-prior-fix/README.md`; under every prior their chains settle in more than one mode. Three of its four chains agree (R-hat 1.011 among them, ESS 211 and 160); the fourth stayed in a minor mode with a lower likelihood.
 
 ## Files
 

@@ -121,12 +121,20 @@ Evidence: `evidence/pilot-results/2026-12-13/` (`misspecification-nuts/`, `missp
 3. **Amortized expanded model.** A FlowMatching network for two-factor Heston with jumps and a discrepancy capped at 300 bp (18 parameters, log-scale prior, 300,000 simulations) is calibrated on held-out simulations (90% coverage 0.88 to 0.93) but fails on SPX: its draws have log-likelihoods around $-2500$, against $-42$ for NUTS. It fails the same way on simulated data with little noise ($c < 1.2$), so the problem is resolution of informative data, not an out-of-distribution observation. The exact posterior puts $a$ at 238 bp with $\omega = 0.995$, and the model prices alone then miss SPX by 54 half-spreads.
 4. **Rough Bergomi with jumps out of sample.** With the held-out segment of the forward-variance curve tied to its neighbour, the pooled held-out error is 9.1 half-spreads, against 7.6 for the two-factor model. Rough Bergomi is best at the two shortest maturities and worst of the jump models at the longest.
 
+## Informative discrepancy prior (13 December, afternoon)
+
+Evidence: `evidence/pilot-results/2026-12-13/misspecification-prior-fix/`. The amplitude of the two-factor discrepancy is capped at 50 bp (and 25 bp in a variant) and the noise multiplier at 3; nothing else changes.
+
+1. **The model part becomes meaningful again.** Under the caps, the posterior-mean model prices miss SPX by 4.7 to 11.5 half-spreads, against 54 with the 300 bp cap (least squares: 3.6). The maximum-likelihood fit leaves 4.1 and prices held-out maturities within 7.2 pooled.
+2. **The jump mechanism is not identified.** The exact posterior has two modes that NUTS does not cross: rare crashes of about 23% with a shared discrepancy (higher likelihood, model misfit 7.6 to 11.5), and small or no jumps with a fast, high vol-of-vol factor and a maturity-specific discrepancy (model misfit 4.7 to 5.7).
+3. **The network fails more, not less.** It is calibrated marginally on simulations (90% coverage 0.88 to 0.94), but its draws lie 600 to 5,500 log-likelihood units below the truth on its own test simulations and around -13,000 on SPX. Narrowing the noise prior made every simulated surface informative, and the network resolves none of them.
+
 ## Next steps
 
-1. **Informative discrepancy prior.** Replace the uniform prior on $\log a$ by one that keeps the amplitude at tens of basis points (for example a half-normal with a 30 bp scale), or constrain the discrepancy to be orthogonal to the model's tangent space (Plumlee, 2017). Repeat the NUTS reference for the two-factor model with that prior.
-2. **Resolution of informative data.** The two-factor network fails when the data have little noise, and the D2 network does not reach the narrow posteriors of the small-amplitude region. Narrow the noise prior towards SPX ($c$ in [0.5, 3]), train in rounds near the observation, or use the network only as an MCMC proposal.
-3. **Discrepancy kernel.** Use Matérn 3/2 instead of the squared exponential in the next discrepancy model.
-4. **Two-factor reference.** Its posterior has at least two modes. A reference that passes the gates needs more chains, longer runs or tempering.
-5. **Notebook check.** Report the least-squares checks ($c_{LS}$ and the lag-1 residual correlation) next to every amortized posterior on real quotes, and the log-likelihood of the network's draws.
-6. **More market days.** One SPX observation carries every market conclusion; repeat the checks on other dates.
-7. **Done.** Converged NUTS references (13 December); rough Bergomi with and without jumps (1 and 13 December); the amortized expanded model (13 December, fails on SPX for the reasons above).
+1. **Identify the jump mechanism.** Add information that separates rare crashes from small jumps: several days, VIX options or very short maturities, or a jump-size prior taken from history. Then repeat the NUTS reference with the informative discrepancy prior.
+2. **Network as initializer.** Start short NUTS runs from network draws (they converge quickly), or train in rounds near the observation; a single amortized pass does not resolve informative quotes.
+3. **Joint calibration checks.** Report the log-likelihood of network draws on low-noise simulations, or a classifier two-sample test against reference draws, next to marginal coverage.
+4. **Discrepancy kernel and structure.** Use Matérn 3/2, and test an orthogonal discrepancy against the cap.
+5. **Multimodal references.** Use more chains, tempering or SMC to weigh the two modes.
+6. **More market days and the notebook check**, as before.
+7. **Done.** Converged NUTS references for D1 and D2; rough Bergomi with and without jumps; the amortized expanded model; the informative discrepancy prior (13 December).

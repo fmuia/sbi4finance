@@ -165,6 +165,16 @@ TWOFACTOR_BOX = np.array([[np.log(.001), np.log(.1)], [np.log(.5), np.log(30.)],
                           [np.log(1.), np.log(300.)], [np.log(.1), np.log(2.)], [0., 1.]])
 
 
+# Informative variant (13 December, afternoon): the discrepancy amplitude is capped at 50 bp and the noise multiplier
+# at 3, so that the discrepancy can only be a small correction and the simulated quotes are as informative as real ones.
+TWOFACTOR_BOX_INFORMATIVE = TWOFACTOR_BOX.copy()
+TWOFACTOR_BOX_INFORMATIVE[14] = [np.log(.25), np.log(3.)]
+TWOFACTOR_BOX_INFORMATIVE[15] = [np.log(1.), np.log(50.)]
+TWOFACTOR_BOX_CAP25 = TWOFACTOR_BOX_INFORMATIVE.copy()
+TWOFACTOR_BOX_CAP25[15] = [np.log(1.), np.log(25.)]
+TWOFACTOR_PRIORS = {"wide": TWOFACTOR_BOX, "informative": TWOFACTOR_BOX_INFORMATIVE, "cap25": TWOFACTOR_BOX_CAP25}
+
+
 def twofactor_physical(x):
     """Sampled coordinates -> the 14 pricing parameters of twofactor_prices."""
     e = jnp.exp
@@ -191,11 +201,11 @@ def make_loglik(model, y):
         names = disc.PHYSICAL + disc.EXTRA
         extra = np.array([[np.log(.25), np.log(30.)], list(disc.VARIANTS[model]["log_a"]), [np.log(.1), np.log(2.)], [0., 1.]])
         box = np.vstack([HESTON_BOX, extra])
-    elif model == "twofactor":
+    elif model == "twofactor" or model.startswith("twofactor-"):
         def loglik(x):
             return gp.loglik(y - twofactor_prices(grid, twofactor_physical(x)), jnp.exp(x[14]), jnp.exp(x[15]),
                              jnp.exp(x[16]), x[17])
-        names, box = TWOFACTOR_NAMES, TWOFACTOR_BOX
+        names, box = TWOFACTOR_NAMES, TWOFACTOR_PRIORS[model.split("-", 1)[1] if "-" in model else "wide"]
     else:
         raise ValueError(model)
     return loglik, names, np.asarray(box, float)
@@ -577,7 +587,7 @@ def main():
         if name == "regate":
             p.add_argument("--payload", default="/home/claude/payloads/nuts-2026-12-13")
         if name == "reference":
-            p.add_argument("--model", required=True, choices=["D1", "D2", "twofactor"])
+            p.add_argument("--model", required=True, choices=["D1", "D2", "twofactor", "twofactor-informative", "twofactor-cap25"])
             p.add_argument("--case", default="market")
             p.add_argument("--payload", default="/home/claude/payloads/nuts-2026-12-13")
             p.add_argument("--draws", type=int, default=2000)

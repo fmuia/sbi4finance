@@ -86,7 +86,7 @@ its posterior standard deviation is 0.19 of the prior's. `kappa_1` and `a` come 
 ![SPX posterior](twofactor-figures/spx-posterior.png)
 
 **The model part of the fit.** The network's posterior-mean model prices miss the quotes by 7.3 half-spreads RMS (lag-1
-0.47). Under the exact posterior, the model prices alone miss by 54 half-spreads, because the discrepancy carries the
+0.08, mean over maturities of the correlation at adjacent strikes). Under the exact posterior, the model prices alone miss by 54 half-spreads, because the discrepancy carries the
 surface. This is the confounding found by maximum likelihood in `../misspecification-kernels/`, now in the exact
 posterior. With an amplitude prior that allows a few hundred basis points, the two-factor model plus a discrepancy does
 not describe SPX with a small correction.

@@ -83,6 +83,29 @@ a bound.
    correction, its amplitude needs an informative prior, or the discrepancy needs a constraint that keeps it orthogonal
    to the directions the model can explain (Plumlee, 2017).
 
+## Update, 13 December afternoon: the same fits with an informative prior
+
+The squared-exponential fits were repeated with the amplitude capped at 50 bp and the noise multiplier at 3 (the
+informative prior of `../misspecification-prior-fix/`). An earlier attempt at capped fits had stalled; the cause was a
+bug in the construction of the starting points, now fixed.
+
+| mean model | prior | max log-lik | a (bp) | c | omega | model part alone, RMS (hs) | held out, model alone (hs) | held out, model + GP (hs) | leave-one-maturity-out density |
+|---|---|---|---|---|---|---|---|---|---|
+| Heston | wide | -86.9 | 272 | 1.22 | 0.99 | 42.0 | 45.6 | 8.6 | -152.8 |
+| Heston | informative | -133.9 | 50 (cap) | 2.63 | 0.71 | 21.1 | 22.2 | 12.9 | -164.0 |
+| two-factor + jumps | wide | -31.4 | 337 | 0.80 | 1.00 | 57.3 | 54.1 | 8.9 | -200.2 |
+| two-factor + jumps | informative | -61.2 | 26 | 0.39 | 0.14 | 4.1 | 7.2 | 7.2 | -309.7 |
+
+1. **With the cap, the two-factor model keeps its meaning.** The amplitude settles at 26 bp, inside the cap, and the
+   model part alone misses the quotes by 4.1 half-spreads (least squares: 3.6). On held-out maturities the model alone
+   misses by 7.2 half-spreads pooled, close to the 7.6 of least squares.
+2. **Heston cannot live with the cap.** The amplitude sits at the cap and `c` near its upper bound of 3: the misfit
+   shows up as parameters pressing against the informative bounds, which is itself a usable alarm.
+3. **The capped two-factor prediction is too confident at the shortest maturity.** Its held-out RMS there is 15.4
+   half-spreads, as for least squares, but with `c` = 0.39 and a small amplitude the predictive distribution is narrow,
+   so the log density of that fold is -208. The discrepancy is mostly maturity-specific (`omega` = 0.14), so it carries
+   little information from one maturity to another.
+
 ## Files
 
 - `kernels-market.json`: every fit, with the optimum, the criteria and the seven leave-one-maturity-out folds.

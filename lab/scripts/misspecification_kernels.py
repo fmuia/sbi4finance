@@ -102,8 +102,17 @@ class Problem:
 
     def fit(self, y, keep, starts):
         from scipy.optimize import minimize
+        lo, hi = self.box[:, 0], self.box[:, 1]
+        width = hi - lo
+        unconstrained = bool(ARGS and ARGS.unconstrained)
         if not hasattr(self, "_value_and_grad"):
-            self._value_and_grad = jax.jit(jax.value_and_grad(self.loglik))
+            if unconstrained:
+                # x = lo + (hi - lo) * sigmoid(u): an alternative to the bounded search, with no active bounds.
+                def loglik_u(u, y_, mask_):
+                    return self.loglik(jnp.asarray(lo) + jnp.asarray(width) * jax.nn.sigmoid(u), y_, mask_)
+                self._value_and_grad = jax.jit(jax.value_and_grad(loglik_u))
+            else:
+                self._value_and_grad = jax.jit(jax.value_and_grad(self.loglik))
         mask = np.zeros(63)
         mask[np.asarray(keep)] = 1.
         y, mask = jnp.asarray(y), jnp.asarray(mask)
@@ -116,11 +125,15 @@ class Problem:
             return -value, -grad
 
         best = None
-        lo, hi = self.box[:, 0], self.box[:, 1]
+        options = {"maxiter": 3000, "maxfun": ARGS.maxfun if ARGS else 6000, "ftol": 1e-12, "gtol": 1e-6}
         for x0 in starts:
-            x0 = np.clip(x0, lo + 1e-6 * (hi - lo), hi - 1e-6 * (hi - lo))
-            res = minimize(objective, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo, hi)),
-                           options={"maxiter": 3000, "maxfun": ARGS.maxfun if ARGS else 6000, "ftol": 1e-12, "gtol": 1e-6})
+            if unconstrained:
+                q = np.clip((x0 - lo) / width, 1e-4, 1 - 1e-4)
+                res = minimize(objective, np.log(q) - np.log1p(-q), jac=True, method="L-BFGS-B", options=options)
+                res.x = lo + width / (1 + np.exp(-res.x))
+            else:
+                x0 = np.clip(x0, lo + 1e-6 * width, hi - 1e-6 * width)
+                res = minimize(objective, x0, jac=True, method="L-BFGS-B", bounds=list(zip(lo, hi)), options=options)
             if best is None or res.fun < best.fun:
                 best = res
         return best
@@ -166,9 +179,10 @@ def starting_points(problem, rng, previous=None):
     for _ in range(ARGS.random_starts):
         x = starts[0].copy()
         x[problem.m:problem.m + 4] = rng.uniform(NOISE_BOX[:, 0], NOISE_BOX[:, 1])
-    for x in starts:   # keep the starts inside a capped amplitude range
-        x[problem.m + 1] = min(x[problem.m + 1], NOISE_BOX[1, 1] - 1e-3)
         starts.append(x)
+    for x in starts:   # move the starts inside capped noise and amplitude ranges
+        x[problem.m] = np.clip(x[problem.m], NOISE_BOX[0, 0] + 1e-3, NOISE_BOX[0, 1] - 1e-3)
+        x[problem.m + 1] = min(x[problem.m + 1], NOISE_BOX[1, 1] - 1e-3)
     return starts
 
 
@@ -185,7 +199,9 @@ def cmd_fit(args):
     rng = np.random.default_rng(nuts.SEED + 5)
     if args.a_max:
         NOISE_BOX[1, 1] = np.log(args.a_max)
-    suffix = f"/a<={args.a_max:g}" if args.a_max else ""
+    if args.c_range:
+        NOISE_BOX[0] = np.log(args.c_range)
+    suffix = (f"/a<={args.a_max:g}" if args.a_max else "") + (f",c in [{args.c_range[0]:g},{args.c_range[1]:g}]" if args.c_range else "")
     for mean_model in args.models:
         se_full = None
         for kind in args.kernels:
@@ -215,7 +231,9 @@ def cmd_fit(args):
                                  "heldout_rms_model_only_half_spreads": float(np.sqrt(np.mean(((y[test] - model_only) / b[test]) ** 2)))}
             entry = {"x": x, "names": [*(disc.PHYSICAL if mean_model == "heston" else nuts.TWOFACTOR_NAMES[:14]),
                                        "log_c", "log_a", "log_ell", "omega"] + (["log_alpha"] if kind == "rq" else []),
-                     "at_bound": [bool(v <= lo + 1e-6 * (hi - lo) or v >= hi - 1e-6 * (hi - lo)) for v, (lo, hi) in zip(x, problem.box)],
+                     "at_bound": [bool(v <= lo + 1e-3 * (hi - lo) or v >= hi - 1e-3 * (hi - lo)) for v, (lo, hi) in zip(x, problem.box)],
+                     "optimizer": "L-BFGS-B on logit coordinates" if args.unconstrained else "bounded L-BFGS-B",
+                     "noise_bounds": np.exp(NOISE_BOX[:2]),
                      "loglik": loglik, "n_params": n_params, "aic": 2 * n_params - 2 * loglik,
                      "bic": n_params * np.log(63) - 2 * loglik, "converged": bool(res.success), "message": str(res.message),
                      "c": float(np.exp(x[problem.m])), "a_bp": float(np.exp(x[problem.m + 1])), "ell": float(np.exp(x[problem.m + 2])),
@@ -295,7 +313,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     for name in ("fit", "figures"):
         p = sub.add_parser(name)
-        p.set_defaults(maxfun=6000)
+        p.set_defaults(maxfun=6000, unconstrained=False)
         p.add_argument("--evidence", default=str(EVIDENCE))
         p.add_argument("--case", default="market")
         p.add_argument("--ablation-payload", default="/home/claude/payloads/misspec-2026-11-29")
@@ -306,6 +324,8 @@ def main():
             p.add_argument("--refit", action="store_true")
             p.add_argument("--a-max", type=float, default=0., help="cap on the discrepancy amplitude a (basis points)")
             p.add_argument("--maxfun", type=int, default=6000, help="evaluation limit of each L-BFGS-B run")
+            p.add_argument("--c-range", type=float, nargs=2, default=None, help="bounds of the noise multiplier c")
+            p.add_argument("--unconstrained", action="store_true", help="optimize logit coordinates instead of a bounded search")
     ARGS = parser.parse_args()
     {"fit": cmd_fit, "figures": cmd_figures}[ARGS.command](ARGS)
 

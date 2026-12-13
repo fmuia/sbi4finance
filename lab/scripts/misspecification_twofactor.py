@@ -48,9 +48,23 @@ LABELS = ["v0_1", "kappa_1", "theta_1", "nu_1", "rho_1", "v0_2", "kappa_2/kappa_
           "log lambda", "p_up", "log mean up", "log mean down", "log c", "log a (bp)", "log ell", "omega"]
 
 
+PRIOR = "wide"
+
+
+def configure(prior):
+    """Select the prior box: "wide" (noise multiplier up to 30, amplitude up to 300 bp) or "informative" (3 and 50)."""
+    global BOX, PRIOR
+    BOX, PRIOR = nuts.TWOFACTOR_PRIORS[prior], prior
+
+
+def reference_name(case):
+    return f"twofactor{'' if PRIOR == 'wide' else '-' + PRIOR}-{case}"
+
+
 def use_twofactor_discrepancy():
-    """The D2 discrepancy with the amplitude capped at 300 basis points (EXTRA_BOUNDS drives GridFactors)."""
+    """The D2 discrepancy with the amplitude and noise bounds of the selected prior (EXTRA_BOUNDS drives the draws)."""
     disc.set_variant("D2")
+    disc.EXTRA_BOUNDS[0] = BOX[14]
     disc.EXTRA_BOUNDS[1] = BOX[15]
     return disc.GridFactors()
 
@@ -194,7 +208,7 @@ def cmd_train(args):
     with open(out / "preprocessor.pkl", "wb") as stream:
         pickle.dump(pre, stream)
     record = {"format": "misspecification_twofactor_training_v1", "run": run_name, "names": NAMES, "bounds": BOX,
-              "network_coordinates": "logit((x - lo) / (hi - lo)) for all 18 coordinates", "train_rows": rows,
+              "prior": PRIOR, "network_coordinates": "logit((x - lo) / (hi - lo)) for all 18 coordinates", "train_rows": rows,
               "validation_rows": len(v_raw), "whitening_rows": base.WHITENING_ROWS, "epochs": epochs,
               "batch_size": base.BATCH, "noise": "fresh c, eps and discrepancy draws in every batch",
               "preprocessing": "rescale by b, then ZCA", "network": f"FlowMatching, MLP 3x{args.width}, dropout 0.1",
@@ -227,16 +241,25 @@ def load_network(payload, run_name, checkpoint="best"):
     return sample
 
 
+def lag_one(r):
+    """Mean over maturities of the correlation between residuals at adjacent strikes (the definition of
+    misspecification_expansion.py, which gives 0.22 for the least-squares two-factor fit)."""
+    d = disc.design()
+    out = []
+    for k in np.unique(d["maturity_index"]):
+        idx = np.flatnonzero(d["maturity_index"] == k)
+        idx = idx[np.argsort(d["z"][idx])]
+        out.append(np.corrcoef(r[idx][:-1], r[idx][1:])[0, 1])
+    return float(np.mean(out))
+
+
 def residual_summary(y, draws, price, b):
     """Posterior-mean prices and the residual diagnostics of the study."""
     import jax.numpy as jnp
     prices = np.stack([np.asarray(price(jnp.asarray(x[:14]))) for x in draws])
     mean = prices.mean(0)
     r = (y - mean) / b
-    order = np.lexsort((disc.design()["z"], disc.design()["maturity_index"]))
-    pairs = [(i, j) for i, j in zip(order[:-1], order[1:]) if disc.design()["maturity_index"][i] == disc.design()["maturity_index"][j]]
-    lag1 = float(np.corrcoef([r[i] for i, _ in pairs], [r[j] for _, j in pairs])[0, 1])
-    return {"rms_half_spreads": float(np.sqrt(np.mean(r ** 2))), "lag1": lag1, "residual_half_spreads": r,
+    return {"rms_half_spreads": float(np.sqrt(np.mean(r ** 2))), "lag1": lag_one(r), "residual_half_spreads": r,
             "posterior_price_sd_half_spreads": prices.std(0) / b}
 
 
@@ -255,7 +278,7 @@ def cmd_evaluate(args):
     coverage = np.array([((truth >= np.quantile(draws, (1 - q) / 2, axis=1)) & (truth <= np.quantile(draws, (1 + q) / 2, axis=1))).mean(0)
                          for q in levels])
     prior_sd = (BOX[:, 1] - BOX[:, 0]) / np.sqrt(12)
-    result = {"format": "misspecification_twofactor_evaluation_v1", "run": run_name, "checkpoint": args.checkpoint,
+    result = {"format": "misspecification_twofactor_evaluation_v1", "run": run_name, "checkpoint": args.checkpoint, "prior": PRIOR,
               "names": NAMES, "labels": LABELS,
               "holdout": {"rows": len(truth), "draws": args.test_draws, "levels": levels, "coverage": coverage,
                           "max_coverage_error": np.abs(coverage - levels[:, None]).max(0),
@@ -273,7 +296,7 @@ def cmd_evaluate(args):
         stored[case] = neural
         entry = {"neural_q05_50_95": np.quantile(neural, [.05, .5, .95], axis=0), "neural_mean": neural.mean(0),
                  "residuals": residual_summary(y, neural[::max(1, args.case_draws // 400)], price, b)}
-        ref = Path(args.evidence).parent / "misspecification-nuts" / "references" / f"twofactor-{case}" / "display-draws.npz"
+        ref = Path(args.evidence).parent / "misspecification-nuts" / "references" / reference_name(case) / "display-draws.npz"
         if ref.exists():
             exact = np.load(ref)["parameters"].reshape(-1, 18)
             centre, spread = np.median(exact, 0), exact.std(0, ddof=1)
@@ -396,7 +419,7 @@ def cmd_compare(args):
     b = disc.design()["half_spread"]
     observations = base.panel_observations()
     for case, entry in result["cases"].items():
-        ref = Path(args.evidence).parent / "misspecification-nuts" / "references" / f"twofactor-{case}"
+        ref = Path(args.evidence).parent / "misspecification-nuts" / "references" / reference_name(case)
         if not (ref / "display-draws.npz").exists():
             continue
         chains = np.load(ref / "display-draws.npz")["parameters"]
@@ -437,8 +460,12 @@ def cmd_resolution(args):
     truth, raw = split_data(bank, "test", factors)
     c = np.exp(truth[:, 14])
     n = args.rows or 15
-    groups = {"c < 1.2": np.flatnonzero(c < 1.2)[:n], "1.2 <= c < 4": np.flatnonzero((c >= 1.2) & (c < 4))[:n],
-              "c >= 8": np.flatnonzero(c >= 8)[:n]}
+    if PRIOR == "wide":
+        groups = {"c < 1.2": np.flatnonzero(c < 1.2)[:n], "1.2 <= c < 4": np.flatnonzero((c >= 1.2) & (c < 4))[:n],
+                  "c >= 8": np.flatnonzero(c >= 8)[:n]}
+    else:
+        groups = {"c < 0.5": np.flatnonzero(c < .5)[:n], "0.5 <= c < 1.2": np.flatnonzero((c >= .5) & (c < 1.2))[:n],
+                  "c >= 1.2": np.flatnonzero(c >= 1.2)[:n]}
     draws = {k: sample(raw[idx], 200) for k, idx in groups.items()}
     import jax
     nuts.enable_x64()
@@ -453,15 +480,87 @@ def cmd_resolution(args):
     base.write_json(Path(args.evidence) / "runs" / f"twofactor{args.tag}" / "resolution.json", out)
 
 
+def cmd_prior_figure(args):
+    """Wide against informative priors on SPX: the misfit of the posterior-mean model prices (model part alone) for each
+    group of NUTS chains that share a mode, and for the networks, next to the least-squares fit; and the residuals by
+    maturity. NUTS chain groups are given as prior:chains, for example informative:0,3."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import jax
+    root = nuts.ROOT / "2026-12-13"
+    grid = nuts.Grid()
+    price = jax.jit(lambda x: nuts.twofactor_prices(grid, nuts.twofactor_physical(jax.numpy.concatenate([x, jax.numpy.zeros(4)]))))
+    y, b = base.panel_observations()["market"], disc.design()["half_spread"]
+    fit = json.loads((nuts.ROOT / "2026-11-30" / "misspecification-expansion" / "fits.json").read_text())["fits"]["market"]["svj2"]
+    rows = [{"label": "least squares\n(no discrepancy)", "residual": np.asarray(fit["residual_half_spreads"]), "color": "#7f7f7f"}]
+    colors = {"wide": "#9dc3e6", "informative": "#1f4e79", "cap25": "#2e75b6"}
+    caps = {"wide": "300 bp", "informative": "50 bp", "cap25": "25 bp"}
+    for spec in args.groups:
+        prior, chains = spec.split(":")
+        keep = [int(k) for k in chains.split(",")]
+        folder = root / "misspecification-nuts" / "references" / (f"twofactor-{prior}-market" if prior != "wide" else "twofactor-market")
+        draws = np.load(folder / "display-draws.npz")["parameters"][keep].reshape(-1, 18)
+        draws = draws[np.random.default_rng(SEED).choice(len(draws), min(300, len(draws)), replace=False)]
+        mean = np.mean([np.asarray(price(jax.numpy.asarray(x[:14]))) for x in draws], 0)
+        rows.append({"label": f"NUTS\ncap {caps[prior]}\nchains {chains}", "residual": (y - mean) / b, "color": colors[prior],
+                     "a_bp": float(np.exp(np.median(draws[:, 15]))), "omega": float(np.median(draws[:, 17]))})
+    for prior, path in (("wide", root / "misspecification-twofactor" / "runs" / "twofactor" / "evaluation-best.json"),
+                        ("informative", root / "misspecification-prior-fix" / "runs" / "twofactor-informative" / "evaluation-best.json")):
+        if path.exists():
+            entry = json.loads(path.read_text())["cases"]["market"]
+            rows.append({"label": f"network\ncap {caps[prior]}", "residual": np.asarray(entry["residuals"]["residual_half_spreads"]),
+                         "color": "#f4b183" if prior == "wide" else "#c55a11"})
+    d = disc.design()
+    order = np.lexsort((d["z"], d["maturity_index"]))
+    summary = []
+    for row in rows:
+        r = row["residual"]
+        row["rms"] = float(np.sqrt(np.mean(r ** 2)))
+        row["lag1"] = lag_one(r)
+        summary.append({k: v for k, v in row.items() if k not in ("residual", "color")})
+    fig, axes = plt.subplots(1, 2, figsize=(14, 4.6), gridspec_kw={"width_ratios": [1.2, 1]})
+    x = np.arange(len(rows))
+    axes[0].bar(x, [r["rms"] for r in rows], color=[r["color"] for r in rows])
+    for i, r in enumerate(rows):
+        axes[0].text(i, r["rms"] * 1.08, f"{r['rms']:.1f}\nlag-1 {r['lag1']:.2f}", ha="center", fontsize=7)
+    axes[0].set_xticks(x, [r["label"] for r in rows], fontsize=6.5)
+    axes[0].set_yscale("log")
+    axes[0].set_ylim(1, 300)
+    axes[0].set_ylabel("RMS of observed minus model price (half-spreads)")
+    axes[0].set_title("SPX: misfit of the posterior-mean model prices (model part alone)", fontsize=10)
+    palette = ["#9dc3e6", "#1f4e79", "#2e75b6", "#7030a0", "#c55a11", "#548235"]
+    for k, r in enumerate([r for r in rows[1:] if r["label"].startswith("NUTS")]):
+        axes[1].plot(np.arange(63), r["residual"][order], "o-", ms=2.5, lw=1, color=palette[k % len(palette)],
+                     label=r["label"].replace("\n", ", ") + f" (a {r['a_bp']:.0f} bp, omega {r['omega']:.2f})")
+    axes[1].plot(np.arange(63), rows[0]["residual"][order], "k--", lw=1, label="least squares")
+    for k in range(1, 7):
+        axes[1].axvline(9 * k - .5, color="#d9d9d9", lw=.8)
+    axes[1].axhline(0, color="k", lw=.6)
+    axes[1].set_xticks(9 * np.arange(7) + 4, [f"T={t:.3f}" for t in np.unique(d["maturity"])], fontsize=7)
+    axes[1].set_ylim(-40, 40)
+    axes[1].set_ylabel("residual (half-spreads)", fontsize=8)
+    axes[1].set_title("residuals by maturity (strikes left to right)", fontsize=10)
+    axes[1].legend(fontsize=6, frameon=False)
+    fig.tight_layout()
+    out = root / "misspecification-prior-fix"
+    (out / "prior-fix-figures").mkdir(parents=True, exist_ok=True)
+    fig.savefig(out / "prior-fix-figures" / "model-part-misfit.png", dpi=130)
+    plt.close(fig)
+    base.write_json(out / "model-part-misfit.json", {"groups": args.groups, "rows": summary})
+    for r in summary:
+        print(r["label"].replace("\n", " "), round(r["rms"], 2), round(r["lag1"], 2), r.get("a_bp"), r.get("omega"))
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
-    for name in ("bank", "train", "evaluate", "starts", "figures", "compare", "resolution"):
+    for name in ("bank", "train", "evaluate", "starts", "figures", "compare", "resolution", "prior-figure"):
         p = sub.add_parser(name)
         p.add_argument("--evidence", default=str(EVIDENCE))
         p.add_argument("--payload", default=str(PAYLOAD))
         p.add_argument("--rows", type=int, default=0)
         p.add_argument("--tag", default="")
+        p.add_argument("--prior", default="wide", choices=["wide", "informative"])
         if name == "train":
             p.add_argument("--epochs", type=int, default=200)
             p.add_argument("--width", type=int, default=256)
@@ -473,6 +572,8 @@ def main():
                            help="NUTS chains left out of the comparison (for example a chain stuck in a minor mode)")
         if name == "resolution":
             p.add_argument("--checkpoint", default="best")
+        if name == "prior-figure":
+            p.add_argument("--groups", nargs="+", default=["wide:1,2,3", "informative:0,3", "informative:1,2"])
         if name == "starts":
             p.add_argument("--checkpoint", default="best")
             p.add_argument("--case", default="market")
@@ -483,8 +584,9 @@ def main():
             p.add_argument("--test-draws", type=int, default=500)
             p.add_argument("--case-draws", type=int, default=4000)
     args = parser.parse_args()
+    configure(args.prior)
     {"bank": cmd_bank, "train": cmd_train, "evaluate": cmd_evaluate, "starts": cmd_starts, "figures": cmd_figures,
-     "compare": cmd_compare, "resolution": cmd_resolution}[args.command](args)
+     "compare": cmd_compare, "resolution": cmd_resolution, "prior-figure": cmd_prior_figure}[args.command](args)
 
 
 if __name__ == "__main__":

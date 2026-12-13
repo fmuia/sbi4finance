@@ -1,0 +1,130 @@
+{
+ "format": "misspecification_twofactor_training_v1",
+ "run": "twofactor-informative",
+ "names": [
+  "log_initial_variance",
+  "log_kappa",
+  "log_theta",
+  "log_vol_of_vol",
+  "rho",
+  "log_initial_variance_2",
+  "kappa_ratio",
+  "log_theta_2",
+  "log_vol_of_vol_2",
+  "rho_2",
+  "log_jump_intensity",
+  "jump_up_probability",
+  "log_mean_up_jump",
+  "log_mean_down_jump",
+  "log_c",
+  "log_a",
+  "log_ell",
+  "omega"
+ ],
+ "bounds": [
+  [
+   -6.907755278982137,
+   -2.3025850929940455
+  ],
+  [
+   -0.6931471805599453,
+   3.4011973816621555
+  ],
+  [
+   -6.907755278982137,
+   -2.3025850929940455
+  ],
+  [
+   -2.3025850929940455,
+   1.791759469228055
+  ],
+  [
+   -0.99,
+   0.0
+  ],
+  [
+   -6.907755278982137,
+   -2.3025850929940455
+  ],
+  [
+   0.01,
+   1.0
+  ],
+  [
+   -6.907755278982137,
+   -2.3025850929940455
+  ],
+  [
+   -2.3025850929940455,
+   1.791759469228055
+  ],
+  [
+   -0.99,
+   0.5
+  ],
+  [
+   -4.605170185988091,
+   2.302585092994046
+  ],
+  [
+   0.0,
+   1.0
+  ],
+  [
+   -6.214608098422191,
+   -2.3025850929940455
+  ],
+  [
+   -5.298317366548036,
+   -1.3862943611198906
+  ],
+  [
+   -1.3862943611198906,
+   1.0986122886681098
+  ],
+  [
+   0.0,
+   3.912023005428146
+  ],
+  [
+   -2.3025850929940455,
+   0.6931471805599453
+  ],
+  [
+   0.0,
+   1.0
+  ]
+ ],
+ "prior": "informative",
+ "network_coordinates": "logit((x - lo) / (hi - lo)) for all 18 coordinates",
+ "train_rows": 300000,
+ "validation_rows": 10000,
+ "whitening_rows": 10000,
+ "epochs": 120,
+ "batch_size": 256,
+ "noise": "fresh c, eps and discrepancy draws in every batch",
+ "preprocessing": "rescale by b, then ZCA",
+ "network": "FlowMatching, MLP 3x256, dropout 0.1",
+ "keras_seed": 291246,
+ "selected_epoch": 115,
+ "selected_val_loss": 0.9858214855194092,
+ "final_val_loss": 0.9954387545585632,
+ "seconds": 4045.9733140468597,
+ "bank_sha256": "2ef2f635884151f499b42a5975068fd1a53122ed3152507304fcf90b70e5d0c8",
+ "best_sha256": "2f5f075f50509fedee37fb51cdbfb43e102c169110cd8d58b406a57fd9bb19b3",
+ "smoke": false,
+ "stopped_early_on_request": false,
+ "code_revision": "beefcaea20ef0e1e64b1623c26f6c280af0a3947",
+ "versions": {
+  "python": "3.12.16",
+  "machine": "x86_64",
+  "numpy": "2.5.3",
+  "scipy": "1.18.1",
+  "bayesflow": "2.1.0",
+  "keras": "3.15.1",
+  "jax": "0.11.1",
+  "pymc": "6.3.2",
+  "pytensor": "3.3.4",
+  "arviz-stats": "1.3.3"
+ }
+}
