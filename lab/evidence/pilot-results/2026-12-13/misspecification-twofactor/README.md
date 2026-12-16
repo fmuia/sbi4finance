@@ -73,8 +73,9 @@ its posterior standard deviation is 0.19 of the prior's. `kappa_1` and `a` come 
 - **The failure is a resolution problem, not an out-of-distribution one.** After whitening, the SPX vector is typical
   of the training data: its squared norm is at the 19th percentile of 10,000 simulated surfaces. The network fails
   in the same way on simulated data with little noise (`resolution.json`, 15 test simulations per group). The table
-  gives the median log-likelihood of the network's draws minus that of the true parameters; an exact posterior gives
-  about -9.
+  gives the median log-likelihood of the network's draws minus that of the true parameters. For an exact posterior this
+  gap is near 0: in a Gaussian check with 18 parameters, 90% of data sets fall between -4 and +6
+  (`exact_gap_band` in the script).
 
   | test simulations | median gap | range |
   |---|---|---|

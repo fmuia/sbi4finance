@@ -451,8 +451,8 @@ def cmd_compare(args):
 
 def cmd_resolution(args):
     """Network draws against the truth on held-out simulations with little and with much noise: the gap between the
-    median log-likelihood of the draws and the log-likelihood at the true parameters (about -9 for an exact posterior
-    with 18 parameters)."""
+    median log-likelihood of the draws and the log-likelihood at the true parameters (near 0 for an exact posterior;
+    exact_gap_band gives its spread in a Gaussian check)."""
     import keras
     keras.utils.set_random_seed(SEED + 400)
     sample = load_network(args.payload, f"twofactor{args.tag}", args.checkpoint)
@@ -552,10 +552,28 @@ def cmd_prior_figure(args):
         print(r["label"].replace("\n", " "), round(r["rms"], 2), round(r["lag1"], 2), r.get("a_bp"), r.get("omega"))
 
 
+def exact_gap_band(dim=18, quotes=63, draws=200, reps=4000, seed=SEED):
+    """5% and 95% quantiles of the resolution gap for an exact posterior, in a Gaussian linear model with a flat prior:
+    the draws and the truth both lie about half a chi-square with `dim` degrees of freedom below the maximum, so the gap
+    is centered near 0."""
+    rng = np.random.default_rng(seed)
+    gaps = []
+    for _ in range(reps):
+        x = rng.normal(size=(quotes, dim))
+        truth = rng.normal(size=dim)
+        y = x @ truth + rng.normal(size=quotes)
+        gram = x.T @ x
+        centre = np.linalg.solve(gram, x.T @ y)
+        sample = centre + rng.normal(size=(draws, dim)) @ np.linalg.cholesky(np.linalg.inv(gram)).T
+        gaps.append(np.median(-0.5 * ((y - sample @ x.T) ** 2).sum(1)) + 0.5 * ((y - x @ truth) ** 2).sum())
+    return np.quantile(gaps, [.05, .5, .95]).tolist()
+
+
 def cmd_resolution_figure(args):
     """Both networks against the exact posterior. Left: the SPX log-likelihood of every stored network draw, next to that
     of the NUTS draws. Right: on held-out simulations, the median log-likelihood of the network draws minus the
-    log-likelihood at the true parameters, by quote-noise level; an exact posterior with 18 parameters gives about -9."""
+    log-likelihood at the true parameters, by quote-noise level; for an exact posterior this gap is near 0, and the
+    shaded band is its 5% to 95% range in a Gaussian check with 18 parameters (exact_gap_band)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -611,9 +629,13 @@ def cmd_resolution_figure(args):
             labels.append(group.replace("<=", "≤").replace(">=", "≥"))
         ax.text(start + 1, .97, f"network, {spec['label']}", transform=ax.get_xaxis_transform(), ha="center",
                 va="top", fontsize=8)
-    ax.axhline(-9, color="#548235", ls="--", lw=1, label="exact posterior: about -9")
+    band = exact_gap_band()
+    summary["exact_posterior_gap_q05_q50_q95"] = band
+    ax.axhspan(band[0], band[2], color="#548235", alpha=.25, lw=0,
+               label=f"exact posterior, Gaussian check: 90% within {band[0]:.0f} to {band[2]:.0f}")
+    ax.axhline(0, color="#548235", lw=.8)
     ax.set_yscale("symlog", linthresh=1)
-    ax.set_ylim(-2e5, -1)
+    ax.set_ylim(-2e5, 30)
     ax.set_xticks(ticks, labels, fontsize=7)
     ax.set_xlabel("quote-noise level c of the test simulation", fontsize=8)
     ax.set_ylabel("median log-likelihood of draws minus\nlog-likelihood at the truth", fontsize=8)

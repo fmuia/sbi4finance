@@ -68,7 +68,8 @@ definition of `misspecification_expansion.py` (mean over maturities of the corre
   trained with the wide prior gives about -3,000 (`network-resolution.json`). Its posterior-mean model prices miss by
   11.6 half-spreads.
 - **It fails on its own simulations too** (`runs/twofactor-informative/resolution.json`, 15 test simulations per
-  group; an exact posterior gives a gap of about -9):
+  group). For an exact posterior the gap is near 0: in a Gaussian check with 18 parameters, 90% of data sets fall
+  between -4 and +6 (`network-resolution.json`).
 
   | test simulations | median gap | range |
   |---|---|---|
